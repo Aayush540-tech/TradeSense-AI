@@ -198,12 +198,16 @@
           </div>
         </div>
 
-        <div class="flex items-center space-x-3 text-[11px] text-slate-400 min-w-max">
+        <div class="flex items-center space-x-2.5 text-[11px] text-slate-400 min-w-max">
           <div class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#080F26]/70 border border-white/5">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="ws-indicator"></span>
-            <span class="font-mono text-slate-300" id="ws-label">Live WS (<50ms)</span>
+            <span class="font-mono text-slate-300" id="ws-label">Live WS</span>
           </div>
-          <div class="hidden sm:block text-slate-500 font-sans">Google Cloud Run • asia-south1</div>
+          <div class="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#080F26]/70 border border-white/5 font-mono">
+            <span class="text-[#3395FF] uppercase font-semibold" id="stream-broker-badge">MOCK</span>
+            <span class="text-slate-600">•</span>
+            <span class="text-emerald-400" id="stream-latency-badge">&lt;1ms cache</span>
+          </div>
         </div>
       </div>
     </div>
@@ -871,10 +875,10 @@
                 <h3 class="text-sm font-semibold text-slate-200">Capital & Drawdown Shield</h3>
                 <p class="text-xs text-slate-500 mt-0.5">Daily max risk circuit breaker</p>
               </div>
-              <span class="text-xs font-mono text-slate-400 bg-white/[0.03] px-2 py-0.5 rounded border border-white/5">₹5,00,000 Equity</span>
+              <span id="val-capital-badge" class="text-xs font-mono text-slate-300 bg-white/[0.03] px-2 py-0.5 rounded border border-white/5">₹5,00,000 Equity</span>
             </div>
 
-            <div class="space-y-4 my-2">
+            <div class="space-y-3.5 my-2">
               <div>
                 <div class="flex justify-between text-xs mb-1.5">
                   <span class="text-slate-400">Daily Realized PnL</span>
@@ -887,13 +891,31 @@
 
               <div>
                 <div class="flex justify-between text-xs mb-1">
-                  <span class="text-slate-400">Max Daily Drawdown Limit (5%)</span>
-                  <span class="font-mono text-rose-400">₹25,000</span>
+                  <span class="text-slate-400">Max Daily Drawdown Limit</span>
+                  <span id="val-drawdown-limit" class="font-mono text-rose-400">₹25,000</span>
                 </div>
-                <div class="text-[11px] text-slate-500 p-2 rounded-lg bg-rose-500/5 border border-rose-500/10 mt-1">
+                <div id="val-drawdown-note" class="text-[11px] text-slate-500 p-2 rounded-lg bg-rose-500/5 border border-rose-500/10 mt-1">
                   Breaching ₹25,000 loss engages a 60-minute terminal lockout automatically.
                 </div>
               </div>
+
+              <!-- Editable Personal Risk Settings (SQLite Persisted) -->
+              <form id="portfolio-settings-form" onsubmit="savePortfolioSettings(event)" class="pt-2 border-t border-white/5 grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Capital (₹)</label>
+                  <input type="number" id="settings-capital-input" value="500000" min="1000" step="1000"
+                    class="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Max Loss / Day (₹)</label>
+                  <input type="number" id="settings-drawdown-input" value="25000" min="500" step="500"
+                    class="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                </div>
+                <button type="submit" id="btn-save-settings"
+                  class="col-span-2 py-1.5 rounded-lg text-[11px] font-semibold bg-white/[0.05] hover:bg-[#0B72E7]/20 text-[#3395FF] border border-[#0B72E7]/30 transition-all">
+                  💾 Save Personal Limits
+                </button>
+              </form>
             </div>
           </div>
 
@@ -951,6 +973,112 @@
           </div>
         </div>
       </div>
+
+      <!-- Personal Trade Logger & SQLite Trade Journal -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Quick Trade Logger -->
+        <div class="lg:col-span-5 razor-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">📝 Log Trade & Test Risk Rules</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Saves to local SQLite &amp; evaluates sizing / drawdown rules live</p>
+            </div>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SQLite</span>
+          </div>
+
+          <form id="manual-trade-form" onsubmit="submitManualTrade(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="col-span-2">
+                <label class="block text-[10px] text-slate-400 mb-1">Symbol</label>
+                <input type="text" id="order-symbol" value="NIFTY24DEC24200CE" required
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Side</label>
+                <select id="order-side" class="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="BUY">BUY</option>
+                  <option value="SELL">SELL</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Quantity</label>
+                <input type="number" id="order-qty" value="75" min="1" required
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Price (₹)</label>
+                <input type="number" id="order-price" value="160" min="0.05" step="0.05" required
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Capital Allocated (₹)</label>
+                <input type="number" id="order-capital" value="12000" min="1" step="100" required
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Realized PnL (₹)</label>
+                <input type="number" id="order-pnl" value="1850" step="10"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <button type="submit" id="btn-record-trade"
+              class="w-full py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200"
+              style="background:linear-gradient(135deg,#0B72E7,#3395FF);box-shadow:0 4px 14px rgba(11,114,231,0.3);">
+              ➕ Record Trade to Journal
+            </button>
+            <div id="manual-trade-status" class="text-[11px] text-slate-400 min-h-[16px]"></div>
+          </form>
+        </div>
+
+        <!-- Persisted Trade Journal & Daily History -->
+        <div class="lg:col-span-7 razor-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-white">📒 Personal Trade Journal</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Persisted locally across restarts in <span class="font-mono text-slate-300">tradesense.db</span></p>
+              </div>
+              <a href="/api/v1/risk/export" download="tradesense_journal.csv"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white/[0.04] hover:bg-white/[0.08] text-[#00D2D3] border border-cyan-500/20 transition-all">
+                ⬇ Export CSV
+              </a>
+            </div>
+
+            <div class="overflow-x-auto max-h-56 overflow-y-auto rounded-xl border border-white/5 bg-black/30">
+              <table class="w-full text-left text-xs font-mono">
+                <thead class="text-[10px] uppercase text-slate-400 bg-white/[0.03] sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2">Symbol</th>
+                    <th class="px-3 py-2">Side</th>
+                    <th class="px-3 py-2 text-right">Qty</th>
+                    <th class="px-3 py-2 text-right">Capital</th>
+                    <th class="px-3 py-2 text-right">PnL (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="trade-journal-body" class="divide-y divide-white/5 text-slate-300">
+                  <tr>
+                    <td colspan="5" class="px-3 py-6 text-center text-slate-500 font-sans">No trades logged yet. Record a trade on the left to build your local journal.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-white/5">
+            <div class="text-[11px] font-semibold text-slate-400 mb-2">Daily Discipline Snapshots</div>
+            <div id="discipline-history-body" class="flex flex-wrap gap-2 text-[11px] font-mono text-slate-400">
+              <span class="text-slate-500 font-sans">No daily history recorded yet.</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 2: AI COPILOT — Phase D refined -->
@@ -963,7 +1091,7 @@
             <h3 class="text-base font-bold text-white flex items-center space-x-2">
               <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black text-white flex-shrink-0"
                 style="background:linear-gradient(135deg,#0B72E7,#3395FF)">AI</span>
-              <span>Gemini 1.5 Flash Copilot</span>
+              <span>Gemini Flash Copilot</span>
               <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 font-mono">TTFT &lt; 1s</span>
             </h3>
             <p class="text-xs text-slate-400 mt-1 ml-9">SEBI-compliant risk intelligence enriched with live market ticks</p>
@@ -1070,6 +1198,22 @@
             <span>⚡</span><span>Execute Backtest</span>
           </button>
         </div>
+
+        <!-- Custom OHLCV CSV Upload Bar -->
+        <div class="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="backtest-csv-input"
+              class="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 transition-all">
+              <span>📂</span><span>Upload Custom OHLCV CSV</span>
+            </label>
+            <input type="file" id="backtest-csv-input" accept=".csv,text/csv" class="hidden" onchange="handleBacktestCsvSelect(this)">
+            <span id="backtest-csv-status" class="text-[11px] font-mono text-slate-400">Dataset: Sample NIFTY 5-min (3,000 candles)</span>
+          </div>
+          <button type="button" id="btn-clear-csv" onclick="clearBacktestCsv()"
+            class="hidden px-2.5 py-1 rounded-md text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-all">
+            ✕ Use Sample Data
+          </button>
+        </div>
       </div>
 
       <!-- Results Panel -->
@@ -1111,16 +1255,55 @@
               <h4 class="text-sm font-bold text-white" id="chart-strategy-name">200 EMA Trend Reversal — Equity Curve</h4>
               <p class="text-xs text-slate-400 mt-0.5" id="chart-rule-desc">Long entry when 5-min Close crosses above 200 EMA</p>
             </div>
-            <span class="text-xs font-mono text-[#00D2D3] bg-cyan-500/10 px-2.5 py-1 rounded-full border border-cyan-500/20">3,000 Candles Analyzed</span>
+            <span id="backtest-candle-badge" class="text-xs font-mono text-[#00D2D3] bg-cyan-500/10 px-2.5 py-1 rounded-full border border-cyan-500/20">3,000 Candles Analyzed</span>
           </div>
           <div class="h-72 w-full">
             <canvas id="equityChart"></canvas>
           </div>
         </div>
+
+        <!-- Backtest Trade Audit Log -->
+        <div class="razor-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">📋 Backtest Trade Audit Log</h4>
+              <p class="text-xs text-slate-400 mt-0.5">Individual simulated entries, exits, and stop/target triggers</p>
+            </div>
+            <button type="button" onclick="exportBacktestTradesCsv()"
+              class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white/[0.04] hover:bg-white/[0.08] text-[#00D2D3] border border-cyan-500/20 transition-all">
+              ⬇ Export Trade Log CSV
+            </button>
+          </div>
+          <div class="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-white/5 bg-black/30">
+            <table class="w-full text-left text-xs font-mono">
+              <thead class="text-[10px] uppercase text-slate-400 bg-white/[0.03] sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">ID</th>
+                  <th class="px-3 py-2">Entry Time</th>
+                  <th class="px-3 py-2">Exit Time</th>
+                  <th class="px-3 py-2 text-right">Entry (₹)</th>
+                  <th class="px-3 py-2 text-right">Exit (₹)</th>
+                  <th class="px-3 py-2 text-right">PnL (₹)</th>
+                  <th class="px-3 py-2 text-right">Return</th>
+                  <th class="px-3 py-2">Exit Reason</th>
+                </tr>
+              </thead>
+              <tbody id="backtest-trades-body" class="divide-y divide-white/5 text-slate-300">
+                <tr>
+                  <td colspan="8" class="px-3 py-6 text-center text-slate-500 font-sans">Run a backtest to inspect individual simulated trades.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="backtest-disclaimer" class="mt-3 text-[10px] text-slate-500 flex items-start space-x-1.5">
+            <span>🛡️</span>
+            <span>Historical simulation metrics do not guarantee future performance.</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- TAB 4: VERNACULAR RESEARCH (GEMINI PRO) — Phase D refined -->
+    <!-- TAB 4: VERNACULAR RESEARCH (GEMINI PRO) — Phase D/P2 -->
     <div id="tab-research" class="hidden space-y-6">
       <div class="razor-card razor-card-glow rounded-2xl p-6">
         <div class="flex flex-wrap justify-between items-start gap-3">
@@ -1128,9 +1311,9 @@
             <h3 class="text-base font-bold text-white flex items-center space-x-2">
               <span>📑</span>
               <span>Vernacular Multimodal Filing Analyzer</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-[#3395FF] border border-blue-500/20">Gemini 1.5 Pro</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-[#3395FF] border border-blue-500/20">Gemini Pro</span>
             </h3>
-            <p class="text-xs text-slate-400 mt-1">Deep fundamental analysis of 50-page NSE corporate filings, quarterly earnings, and CEO concall transcripts.</p>
+            <p class="text-xs text-slate-400 mt-1">Deep fundamental analysis of NSE corporate filing PDFs, quarterly earnings, and CEO concall transcripts.</p>
           </div>
           <div class="flex items-center space-x-2">
             <span class="text-xs text-slate-400">Language:</span>
@@ -1143,34 +1326,90 @@
           </div>
         </div>
 
-        <!-- Pre-loaded sample filings buttons -->
-        <div class="mt-4 flex flex-wrap gap-2 text-xs">
-          <span class="text-slate-500 py-1">Sample NSE Filings:</span>
-          <button onclick="loadSampleFiling('Tata Motors Ltd', 'Tata Motors Q3 Consolidated: Revenue grew 15.2% YoY. EBITDA margins expanded by +90 bps driven by premium vehicle mix. Free cash flow generation maintained.', 'Q3 Results')"
-            class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
-            <span>Tata Motors</span>
-            <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">+90 bps</span>
+        <!-- Research Mode Switcher: Corporate Filing vs CEO / YouTube Interview -->
+        <div class="mt-4 inline-flex p-1 rounded-xl bg-black/40 border border-white/10 text-xs">
+          <button type="button" id="btn-mode-filing" onclick="switchResearchMode('filing')"
+            class="px-3.5 py-1.5 rounded-lg font-semibold bg-[#0B72E7]/20 text-[#3395FF] border border-[#0B72E7]/40 transition-all">
+            📄 Corporate Filing / PDF Upload
           </button>
-          <button onclick="loadSampleFiling('Asian Paints Ltd', 'Asian Paints Financial Review: Operating revenue grew 5% YoY. Operating margins contracted by -120 bps due to crude oil derivative inflation and higher promotional expenditure.', 'Q2 Earnings')"
-            class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
-            <span>Asian Paints</span>
-            <span class="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">-120 bps</span>
-          </button>
-          <button onclick="loadSampleFiling('Infosys Ltd', 'Infosys Large Deal Update: Resilient 20.5% operating margins (+40 bps YoY). Management announced $3.2B in TCV and intact hiring outlook.', 'Investor Presentation')"
-            class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
-            <span>Infosys</span>
-            <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">+40 bps</span>
+          <button type="button" id="btn-mode-interview" onclick="switchResearchMode('interview')"
+            class="px-3.5 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition-all">
+            🎙️ CEO / YouTube Interview
           </button>
         </div>
 
-        <div class="mt-4 space-y-3">
-          <textarea id="filing-text" rows="4" placeholder="Paste NSE announcement text, quarterly filing excerpt, or executive interview transcript..."
+        <!-- MODE A: Corporate Filing & PDF Upload -->
+        <div id="research-panel-filing" class="mt-4 space-y-4">
+          <!-- Pre-loaded sample filings buttons -->
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="text-slate-500 py-1">Sample NSE Filings:</span>
+            <button onclick="loadSampleFiling('Tata Motors Ltd', 'Tata Motors Q3 Consolidated: Revenue grew 15.2% YoY. EBITDA margins expanded by +90 bps driven by premium vehicle mix. Free cash flow generation maintained.', 'Q3 Results')"
+              class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
+              <span>Tata Motors</span>
+              <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">+90 bps</span>
+            </button>
+            <button onclick="loadSampleFiling('Asian Paints Ltd', 'Asian Paints Financial Review: Operating revenue grew 5% YoY. Operating margins contracted by -120 bps due to crude oil derivative inflation and higher promotional expenditure.', 'Q2 Earnings')"
+              class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
+              <span>Asian Paints</span>
+              <span class="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">-120 bps</span>
+            </button>
+            <button onclick="loadSampleFiling('Infosys Ltd', 'Infosys Large Deal Update: Resilient 20.5% operating margins (+40 bps YoY). Management announced $3.2B in TCV and intact hiring outlook.', 'Investor Presentation')"
+              class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-slate-200 transition-all flex items-center space-x-1.5">
+              <span>Infosys</span>
+              <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">+40 bps</span>
+            </button>
+          </div>
+
+          <!-- PDF / Text Filing Dropzone -->
+          <div id="filing-dropzone"
+            onclick="document.getElementById('filing-file-input').click()"
+            ondragover="event.preventDefault(); this.classList.add('border-[#0B72E7]','bg-blue-500/10');"
+            ondragleave="this.classList.remove('border-[#0B72E7]','bg-blue-500/10');"
+            ondrop="handleFilingDrop(event)"
+            class="cursor-pointer rounded-xl border border-dashed border-white/15 hover:border-[#0B72E7]/60 bg-black/30 p-4 transition-all flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 text-xs">
+              <span class="text-xl">📎</span>
+              <div>
+                <div class="font-semibold text-slate-200">Drop NSE/BSE Filing PDF or click to upload</div>
+                <div id="filing-upload-status" class="text-[11px] text-slate-400 mt-0.5">Supports real PDF extraction (pypdf) &amp; plain text filings</div>
+              </div>
+            </div>
+            <input type="file" id="filing-file-input" accept=".pdf,.txt,.md" class="hidden" onchange="handleFilingFileUpload(this.files[0])">
+            <span class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white/[0.05] text-[#3395FF] border border-white/10">Choose File</span>
+          </div>
+
+          <div class="space-y-3">
+            <input type="text" id="filing-company-input" placeholder="Company Name (optional, e.g. Reliance Industries Ltd)"
+              class="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#0B72E7] transition-colors">
+            <textarea id="filing-text" rows="4" placeholder="Paste NSE announcement text or quarterly filing excerpt..."
+              class="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-xs text-slate-200 focus:outline-none focus:border-[#0B72E7] font-mono transition-colors"></textarea>
+            <div class="flex justify-end">
+              <button onclick="analyzeFilingText()" id="btn-analyze-filing"
+                class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center space-x-2"
+                style="background:linear-gradient(135deg,#0B72E7,#3395FF);box-shadow:0 4px 16px rgba(11,114,231,0.3);">
+                <span>📑</span><span>Analyze Filing</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE B: CEO / YouTube Interview Analyzer -->
+        <div id="research-panel-interview" class="hidden mt-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <input type="text" id="interview-company" placeholder="Company Name (e.g. Infosys Ltd)"
+              class="bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+            <input type="text" id="interview-exec" placeholder="Executive (e.g. MD & CEO)"
+              class="bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+            <input type="url" id="interview-url" placeholder="YouTube URL (optional)"
+              class="bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+          </div>
+          <textarea id="interview-transcript" rows="4" placeholder="Paste CEO / earnings concall interview transcript here..."
             class="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-xs text-slate-200 focus:outline-none focus:border-[#0B72E7] font-mono transition-colors"></textarea>
           <div class="flex justify-end">
-            <button onclick="analyzeFilingText()" id="btn-analyze-filing"
+            <button onclick="analyzeInterviewTranscript()" id="btn-analyze-interview"
               class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center space-x-2"
-              style="background:linear-gradient(135deg,#0B72E7,#3395FF);box-shadow:0 4px 16px rgba(11,114,231,0.3);">
-              <span>📑</span><span>Analyze via Gemini 1.5 Pro</span>
+              style="background:linear-gradient(135deg,#0B72E7,#00D2D3);box-shadow:0 4px 16px rgba(11,114,231,0.3);">
+              <span>🎙️</span><span>Analyze Interview Transcript</span>
             </button>
           </div>
         </div>
@@ -1206,7 +1445,7 @@
           <div>
             <div class="flex items-center justify-between pb-3 border-b border-white/5">
               <span class="text-xs font-bold text-[#3395FF]" id="res-lang-title">🇮🇳 Regional Language Summary (हिन्दी)</span>
-              <span class="text-[10px] text-slate-500 font-mono">Gemini 1.5 Pro Output</span>
+              <span id="res-model-badge" class="text-[10px] text-slate-500 font-mono">Gemini Pro Output</span>
             </div>
             <div class="mt-4 text-xs text-slate-200 leading-relaxed font-sans whitespace-pre-line p-3.5 rounded-xl bg-black/30 border border-white/5" id="res-vernacular">
               कंपनी के हालिया वित्तीय परिणामों में परिचालन मार्जिन (EBITDA) में +90 bps की मजबूत बढ़त दर्ज की गई है। निवेशकों को कच्चे माल की कीमतों पर सतर्क रहने की सलाह है।
@@ -1237,6 +1476,8 @@
   <script>
     let equityChartInstance = null;
     let ws = null;
+    let selectedBacktestCsvFile = null;
+    let latestBacktestTrades = [];
 
     // Tab Switching (Phase D active/inactive pill styles)
     function switchTab(tabId) {
@@ -1344,64 +1585,268 @@
       }
     }
 
-    // Refresh Scorecard
-    async function refreshScorecard() {
+    // Live Stream Telemetry (Broker Provider & Cache Latency)
+    async function refreshStreamStatus() {
       try {
-        const res = await fetch('/api/v1/risk/scorecard');
+        const res = await fetch('/api/v1/stream/status');
         if (!res.ok) return;
         const data = await res.json();
-
-        // Update score circle & number
-        document.getElementById('score-number').textContent = data.discipline_score;
-        const heroScore = document.getElementById('hero-discipline-score');
-        if (heroScore) {
-          heroScore.textContent = `${data.discipline_score}/100`;
-          heroScore.className = `text-sm font-bold mt-0.5 ${
-            data.discipline_score >= 85 ? 'text-emerald-400' :
-            data.discipline_score >= 70 ? 'text-amber-400' : 'text-rose-400'
-          }`;
-        }
-        const offset = 376.99 - (376.99 * (data.discipline_score / 100));
-        const circle = document.getElementById('score-circle');
-        circle.style.strokeDashoffset = offset;
-
-        const badge = document.getElementById('risk-badge');
-        badge.textContent = `${data.risk_level} TIER`;
-        if (data.discipline_score >= 85) {
-          circle.setAttribute('stroke', '#10b981');
-          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-        } else if (data.discipline_score >= 70) {
-          circle.setAttribute('stroke', '#f59e0b');
-          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20';
-        } else {
-          circle.setAttribute('stroke', '#ef4444');
-          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20';
-        }
-
-        document.getElementById('metric-loss-streak').textContent = `${data.loss_streak} trades`;
-        document.getElementById('metric-velocity').textContent = `${data.rapid_trades_30m_count} orders`;
-
-        // Update feedback list
-        const list = document.getElementById('feedback-list');
-        list.innerHTML = '';
-        data.actionable_feedback.forEach(item => {
-          const div = document.createElement('div');
-          div.className = 'p-3.5 rounded-xl bg-white/[0.02] border border-white/8 flex items-start space-x-2.5 text-slate-300';
-          const icon = document.createElement('span');
-          icon.textContent = '🔹';
-          const msg = document.createElement('span');
-          msg.textContent = item;
-          div.appendChild(icon);
-          div.appendChild(msg);
-          list.appendChild(div);
-        });
-
-        // Check active cooldown
-        if (data.active_cooldown) {
-          document.getElementById('cooldown-banner').classList.remove('hidden');
-          startCooldownTimer(data.cooldown_remaining_seconds || 900);
+        const brokerEl = document.getElementById('stream-broker-badge');
+        const latEl = document.getElementById('stream-latency-badge');
+        if (brokerEl) brokerEl.textContent = (data.broker_provider || 'mock').toUpperCase();
+        if (latEl) {
+          const ms = Number(data.cache_latency_ms || 0);
+          latEl.textContent = ms < 1 ? '<1ms cache' : `${ms.toFixed(1)}ms cache`;
         }
       } catch (e) {}
+    }
+
+    // Refresh Scorecard, Portfolio PnL & Local SQLite Journal
+    async function refreshScorecard() {
+      try {
+        const [scoreRes, portRes, tradesRes, histRes] = await Promise.all([
+          fetch('/api/v1/risk/scorecard'),
+          fetch('/api/v1/risk/portfolio'),
+          fetch('/api/v1/risk/trades?limit=25'),
+          fetch('/api/v1/risk/history?days=14')
+        ]);
+
+        if (scoreRes.ok) {
+          const data = await scoreRes.json();
+
+          // Update score circle & number
+          document.getElementById('score-number').textContent = data.discipline_score;
+          const heroScore = document.getElementById('hero-discipline-score');
+          if (heroScore) {
+            heroScore.textContent = `${data.discipline_score}/100`;
+            heroScore.className = `text-sm font-bold mt-0.5 ${
+              data.discipline_score >= 85 ? 'text-emerald-400' :
+              data.discipline_score >= 70 ? 'text-amber-400' : 'text-rose-400'
+            }`;
+          }
+          const offset = 376.99 - (376.99 * (data.discipline_score / 100));
+          const circle = document.getElementById('score-circle');
+          circle.style.strokeDashoffset = offset;
+
+          const badge = document.getElementById('risk-badge');
+          badge.textContent = `${data.risk_level} TIER`;
+          if (data.discipline_score >= 85) {
+            circle.setAttribute('stroke', '#10b981');
+            badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+          } else if (data.discipline_score >= 70) {
+            circle.setAttribute('stroke', '#f59e0b');
+            badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20';
+          } else {
+            circle.setAttribute('stroke', '#ef4444');
+            badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20';
+          }
+
+          document.getElementById('metric-loss-streak').textContent = `${data.loss_streak} trades`;
+          document.getElementById('metric-velocity').textContent = `${data.rapid_trades_30m_count} orders`;
+
+          // Update feedback list
+          const list = document.getElementById('feedback-list');
+          list.innerHTML = '';
+          data.actionable_feedback.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'p-3.5 rounded-xl bg-white/[0.02] border border-white/8 flex items-start space-x-2.5 text-slate-300';
+            const icon = document.createElement('span');
+            icon.textContent = '🔹';
+            const msg = document.createElement('span');
+            msg.textContent = item;
+            div.appendChild(icon);
+            div.appendChild(msg);
+            list.appendChild(div);
+          });
+
+          // Check active cooldown
+          if (data.active_cooldown) {
+            document.getElementById('cooldown-banner').classList.remove('hidden');
+            startCooldownTimer(data.cooldown_remaining_seconds || 900);
+          }
+        }
+
+        if (portRes.ok) {
+          const port = await portRes.json();
+          const pnl = Number(port.realized_pnl_today || 0);
+          const cap = Number(port.total_capital || 500000);
+          const ddLimit = Number(port.max_daily_drawdown_limit || 25000);
+
+          const pnlEl = document.getElementById('val-pnl');
+          if (pnlEl) {
+            const sign = pnl > 0 ? '+' : pnl < 0 ? '-' : '';
+            pnlEl.textContent = `${sign}₹${Math.abs(pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            pnlEl.className = `font-mono font-bold ${pnl < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+          }
+
+          const barEl = document.getElementById('pnl-bar');
+          if (barEl) {
+            if (pnl < 0) {
+              const usedPct = Math.min(100, Math.max(8, (Math.abs(pnl) / Math.max(ddLimit, 1)) * 100));
+              barEl.style.width = `${usedPct}%`;
+              barEl.className = `${usedPct >= 80 ? 'bg-rose-500' : 'bg-amber-400'} h-full rounded-full transition-all`;
+            } else {
+              const gainPct = Math.min(100, Math.max(12, 50 + (pnl / Math.max(ddLimit, 1)) * 50));
+              barEl.style.width = `${gainPct}%`;
+              barEl.className = 'bg-emerald-500 h-full rounded-full transition-all';
+            }
+          }
+
+          const capBadge = document.getElementById('val-capital-badge');
+          if (capBadge) capBadge.textContent = `₹${cap.toLocaleString('en-IN')} Equity`;
+          const ddEl = document.getElementById('val-drawdown-limit');
+          if (ddEl) ddEl.textContent = `₹${ddLimit.toLocaleString('en-IN')}`;
+          const ddNote = document.getElementById('val-drawdown-note');
+          if (ddNote) ddNote.textContent = `Breaching ₹${ddLimit.toLocaleString('en-IN')} loss engages a 60-minute terminal lockout automatically.`;
+
+          const capInput = document.getElementById('settings-capital-input');
+          if (capInput && document.activeElement !== capInput) capInput.value = cap;
+          const ddInput = document.getElementById('settings-drawdown-input');
+          if (ddInput && document.activeElement !== ddInput) ddInput.value = ddLimit;
+        }
+
+        if (tradesRes.ok) {
+          const trades = await tradesRes.json();
+          renderTradeJournal(trades);
+        }
+
+        if (histRes.ok) {
+          const history = await histRes.json();
+          renderDisciplineHistory(history);
+        }
+      } catch (e) {}
+    }
+
+    function renderTradeJournal(trades) {
+      const tbody = document.getElementById('trade-journal-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!trades || trades.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.className = 'px-3 py-6 text-center text-slate-500 font-sans';
+        td.textContent = 'No trades logged yet. Record a trade on the left to build your local journal.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      trades.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/[0.02]';
+        const pnlVal = Number(t.pnl || 0);
+        const cells = [
+          { text: t.symbol, cls: 'px-3 py-2 text-slate-200 font-semibold' },
+          { text: t.transaction_type, cls: `px-3 py-2 font-bold ${t.transaction_type === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}` },
+          { text: String(t.quantity), cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `₹${Number(t.capital_allocated).toLocaleString('en-IN')}`, cls: 'px-3 py-2 text-right text-slate-400' },
+          { text: `${pnlVal >= 0 ? '+' : '-'}₹${Math.abs(pnlVal).toLocaleString('en-IN')}`, cls: `px-3 py-2 text-right font-bold ${pnlVal >= 0 ? 'text-emerald-400' : 'text-rose-400'}` }
+        ];
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          td.className = c.cls;
+          td.textContent = c.text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderDisciplineHistory(history) {
+      const container = document.getElementById('discipline-history-body');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!history || history.length === 0) {
+        const span = document.createElement('span');
+        span.className = 'text-slate-500 font-sans';
+        span.textContent = 'No daily history recorded yet.';
+        container.appendChild(span);
+        return;
+      }
+      history.forEach(h => {
+        const pill = document.createElement('div');
+        const scoreColor = h.discipline_score >= 85 ? 'text-emerald-400' : h.discipline_score >= 70 ? 'text-amber-400' : 'text-rose-400';
+        const pnlColor = h.realized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        pill.className = 'px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/10 flex items-center space-x-2';
+        const dateEl = document.createElement('span');
+        dateEl.className = 'text-slate-400';
+        dateEl.textContent = h.trade_date;
+        const scoreEl = document.createElement('span');
+        scoreEl.className = `font-bold ${scoreColor}`;
+        scoreEl.textContent = `${h.discipline_score}/100`;
+        const pnlEl = document.createElement('span');
+        pnlEl.className = pnlColor;
+        pnlEl.textContent = `${h.realized_pnl >= 0 ? '+' : '-'}₹${Math.abs(h.realized_pnl).toLocaleString('en-IN')}`;
+        pill.appendChild(dateEl);
+        pill.appendChild(scoreEl);
+        pill.appendChild(pnlEl);
+        container.appendChild(pill);
+      });
+    }
+
+    async function savePortfolioSettings(e) {
+      e.preventDefault();
+      const cap = Number(document.getElementById('settings-capital-input').value);
+      const dd = Number(document.getElementById('settings-drawdown-input').value);
+      const btn = document.getElementById('btn-save-settings');
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/v1/risk/portfolio/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ total_capital: cap, max_daily_drawdown_limit: dd })
+        });
+        if (res.ok) {
+          btn.textContent = '✅ Limits Saved';
+          await refreshScorecard();
+          setTimeout(() => { btn.textContent = '💾 Save Personal Limits'; }, 1800);
+        }
+      } catch (err) {
+        btn.textContent = '💾 Save Personal Limits';
+      }
+    }
+
+    async function submitManualTrade(e) {
+      e.preventDefault();
+      const statusEl = document.getElementById('manual-trade-status');
+      const payload = {
+        order_id: `ord_${Date.now().toString(36)}`,
+        symbol: document.getElementById('order-symbol').value.trim().toUpperCase(),
+        transaction_type: document.getElementById('order-side').value,
+        quantity: parseInt(document.getElementById('order-qty').value, 10),
+        price: parseFloat(document.getElementById('order-price').value),
+        capital_allocated: parseFloat(document.getElementById('order-capital').value),
+        pnl: parseFloat(document.getElementById('order-pnl').value || '0')
+      };
+      statusEl.textContent = 'Recording trade...';
+      statusEl.className = 'text-[11px] text-slate-400 min-h-[16px]';
+
+      try {
+        const res = await fetch('/api/v1/risk/orders/record', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          statusEl.textContent = 'Validation error while recording trade.';
+          statusEl.className = 'text-[11px] text-rose-400 min-h-[16px]';
+          return;
+        }
+        const alertData = await res.json();
+        if (alertData && alertData.alert_type) {
+          showRiskAlert(alertData);
+          statusEl.textContent = `⚠️ Logged with risk alert: ${alertData.alert_type}`;
+          statusEl.className = 'text-[11px] text-amber-400 min-h-[16px]';
+        } else {
+          statusEl.textContent = `✅ Trade ${payload.symbol} saved to local SQLite journal.`;
+          statusEl.className = 'text-[11px] text-emerald-400 min-h-[16px]';
+        }
+        await refreshScorecard();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+        statusEl.className = 'text-[11px] text-rose-400 min-h-[16px]';
+      }
     }
 
     // Simulate Revenge Trading
@@ -1540,9 +1985,27 @@
       }
     }
 
-    // Backtest Execution & Chart
+    // Backtest Execution, Custom CSV & Trade Audit Log
     function setBacktestPrompt(p) {
       document.getElementById('backtest-input').value = p;
+      executeBacktest();
+    }
+
+    function handleBacktestCsvSelect(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      selectedBacktestCsvFile = file;
+      document.getElementById('backtest-csv-status').textContent = `Custom CSV: ${file.name}`;
+      document.getElementById('btn-clear-csv').classList.remove('hidden');
+      executeBacktest();
+    }
+
+    function clearBacktestCsv() {
+      selectedBacktestCsvFile = null;
+      const input = document.getElementById('backtest-csv-input');
+      if (input) input.value = '';
+      document.getElementById('backtest-csv-status').textContent = 'Dataset: Sample NIFTY 5-min (3,000 candles)';
+      document.getElementById('btn-clear-csv').classList.add('hidden');
       executeBacktest();
     }
 
@@ -1552,12 +2015,26 @@
       btn.textContent = 'Simulating...';
 
       try {
-        const res = await fetch('/api/v1/backtest/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: prompt, symbol: 'NIFTY 50', initial_capital: 500000.0 })
-        });
+        let res;
+        if (selectedBacktestCsvFile) {
+          const formData = new FormData();
+          formData.append('file', selectedBacktestCsvFile);
+          formData.append('prompt', prompt);
+          formData.append('symbol', selectedBacktestCsvFile.name.replace(/\.csv$/i, ''));
+          formData.append('initial_capital', '500000.0');
+          res = await fetch('/api/v1/backtest/run-csv', { method: 'POST', body: formData });
+        } else {
+          res = await fetch('/api/v1/backtest/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: prompt, symbol: 'NIFTY 50', initial_capital: 500000.0 })
+          });
+        }
         const data = await res.json();
+        if (!res.ok) {
+          alert(`Backtest error: ${data.detail || 'Invalid input'}`);
+          return;
+        }
 
         document.getElementById('kpi-winrate').textContent = `${data.win_rate_pct}%`;
         document.getElementById('kpi-trades').textContent = `${data.total_trades} total trades (${data.winning_trades}W / ${data.losing_trades}L)`;
@@ -1567,13 +2044,79 @@
         document.getElementById('kpi-sharpe').textContent = data.sharpe_ratio.toFixed(2);
         document.getElementById('chart-strategy-name').textContent = `${data.strategy_name} — Equity Curve`;
         document.getElementById('chart-rule-desc').textContent = data.parsed_rule_summary;
+        const candleBadge = document.getElementById('backtest-candle-badge');
+        if (candleBadge) candleBadge.textContent = `${Number(data.total_candles_analyzed).toLocaleString('en-IN')} Candles Analyzed`;
+        const discEl = document.getElementById('backtest-disclaimer');
+        if (discEl && data.disclaimer) discEl.lastElementChild.textContent = data.disclaimer;
 
+        latestBacktestTrades = data.recent_trades || [];
+        renderBacktestTrades(latestBacktestTrades);
         renderEquityChart(data.equity_curve);
       } catch (e) {
         alert('Backtest error: ' + e);
       } finally {
         btn.innerHTML = '<span>⚡</span><span>Execute Backtest</span>';
       }
+    }
+
+    function renderBacktestTrades(trades) {
+      const tbody = document.getElementById('backtest-trades-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!trades || trades.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 8;
+        td.className = 'px-3 py-6 text-center text-slate-500 font-sans';
+        td.textContent = 'No simulated trades triggered for this rule on the current dataset.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      trades.slice().reverse().forEach(t => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/[0.02]';
+        const pnlColor = t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const reasonBadge = t.exit_reason === 'TARGET_HIT'
+          ? 'text-emerald-400'
+          : t.exit_reason === 'STOP_LOSS_HIT' ? 'text-rose-400' : 'text-amber-400';
+        const cells = [
+          { text: t.trade_id, cls: 'px-3 py-2 text-slate-400' },
+          { text: String(t.entry_time).slice(0, 16).replace('T', ' '), cls: 'px-3 py-2 text-slate-300' },
+          { text: String(t.exit_time).slice(0, 16).replace('T', ' '), cls: 'px-3 py-2 text-slate-300' },
+          { text: `₹${Number(t.entry_price).toLocaleString('en-IN')}`, cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `₹${Number(t.exit_price).toLocaleString('en-IN')}`, cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `${t.pnl >= 0 ? '+' : '-'}₹${Math.abs(t.pnl).toLocaleString('en-IN')}`, cls: `px-3 py-2 text-right font-bold ${pnlColor}` },
+          { text: `${t.return_pct >= 0 ? '+' : ''}${t.return_pct}%`, cls: `px-3 py-2 text-right ${pnlColor}` },
+          { text: t.exit_reason, cls: `px-3 py-2 font-semibold ${reasonBadge}` }
+        ];
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          td.className = c.cls;
+          td.textContent = c.text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function exportBacktestTradesCsv() {
+      if (!latestBacktestTrades || latestBacktestTrades.length === 0) {
+        alert('Run a backtest first to export trades.');
+        return;
+      }
+      const header = ['trade_id', 'entry_time', 'exit_time', 'type', 'entry_price', 'exit_price', 'pnl', 'return_pct', 'exit_reason'];
+      const rows = latestBacktestTrades.map(t => header.map(k => JSON.stringify(t[k] ?? '')).join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tradesense_backtest_trades.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     function initEquityChart() {
@@ -1653,10 +2196,94 @@
       });
     }
 
-    // Filing Analysis
+    // Research Desk: Filing Text, PDF Upload & CEO Interview Mode
+    function switchResearchMode(mode) {
+      const filingPanel = document.getElementById('research-panel-filing');
+      const intPanel = document.getElementById('research-panel-interview');
+      const btnFiling = document.getElementById('btn-mode-filing');
+      const btnInt = document.getElementById('btn-mode-interview');
+      const activeCls = 'px-3.5 py-1.5 rounded-lg font-semibold bg-[#0B72E7]/20 text-[#3395FF] border border-[#0B72E7]/40 transition-all';
+      const inactiveCls = 'px-3.5 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition-all';
+
+      if (mode === 'interview') {
+        filingPanel.classList.add('hidden');
+        intPanel.classList.remove('hidden');
+        btnFiling.className = inactiveCls;
+        btnInt.className = activeCls;
+      } else {
+        intPanel.classList.add('hidden');
+        filingPanel.classList.remove('hidden');
+        btnFiling.className = activeCls;
+        btnInt.className = inactiveCls;
+      }
+    }
+
+    function renderResearchResult(data, lang) {
+      document.getElementById('res-company').textContent = `${data.company_name} — ${data.announcement_type}`;
+      const badge = document.getElementById('res-margin-badge');
+      const bps = (data.financial_metrics && data.financial_metrics.ebitda_margin_delta_bps) || 0;
+      badge.textContent = `${bps >= 0 ? '+' : ''}${bps} bps EBITDA Delta`;
+      badge.className = bps >= 0 ?
+        'px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap' :
+        'px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap';
+
+      document.getElementById('res-margin-impact').textContent = data.margin_impact;
+
+      const gList = document.getElementById('res-guidance');
+      gList.innerHTML = '';
+      (data.management_guidance || []).forEach(g => {
+        const li = document.createElement('li');
+        li.textContent = g;
+        gList.appendChild(li);
+      });
+
+      const langMap = { hi: 'हिन्दी (Hindi)', gu: 'ગુજરાતી (Gujarati)', mr: 'मराठी (Marathi)', en: 'English' };
+      document.getElementById('res-lang-title').textContent = `🇮🇳 Regional Language Summary (${langMap[lang] || lang})`;
+      const modelBadge = document.getElementById('res-model-badge');
+      if (modelBadge && data.model) modelBadge.textContent = `${data.model} Output`;
+      document.getElementById('res-vernacular').textContent = data.vernacular_summary;
+    }
+
     function loadSampleFiling(company, text, type) {
+      switchResearchMode('filing');
+      const compInput = document.getElementById('filing-company-input');
+      if (compInput) compInput.value = company;
       document.getElementById('filing-text').value = text;
       analyzeFilingText(company, type);
+    }
+
+    function handleFilingDrop(event) {
+      event.preventDefault();
+      const dz = document.getElementById('filing-dropzone');
+      dz.classList.remove('border-[#0B72E7]', 'bg-blue-500/10');
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) handleFilingFileUpload(file);
+    }
+
+    async function handleFilingFileUpload(file) {
+      if (!file) return;
+      const statusEl = document.getElementById('filing-upload-status');
+      const lang = document.getElementById('research-lang').value;
+      const company = (document.getElementById('filing-company-input').value || '').trim() || file.name.replace(/\.(pdf|txt|md)$/i, '');
+      statusEl.textContent = `Uploading & extracting ${file.name}...`;
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('company_name', company);
+        formData.append('language', lang);
+
+        const res = await fetch('/api/v1/research/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `Upload failed: ${data.detail || 'Error'}`;
+          return;
+        }
+        statusEl.textContent = `✅ Extracted & analyzed: ${file.name}`;
+        renderResearchResult(data, lang);
+      } catch (e) {
+        statusEl.textContent = `Upload error: ${e}`;
+      }
     }
 
     async function analyzeFilingText(companyOverride, typeOverride) {
@@ -1666,6 +2293,7 @@
         return;
       }
       const lang = document.getElementById('research-lang').value;
+      const companyVal = companyOverride || (document.getElementById('filing-company-input').value || '').trim() || 'NSE Listed Entity';
       const btn = document.getElementById('btn-analyze-filing');
       btn.textContent = 'Analyzing...';
 
@@ -1675,38 +2303,51 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             document_text: text,
-            company_name: companyOverride || 'NSE Listed Entity',
+            company_name: companyVal,
             announcement_type: typeOverride || 'Corporate Announcement',
             language: lang
           })
         });
         const data = await res.json();
-
-        document.getElementById('res-company').textContent = `${data.company_name} — ${data.announcement_type}`;
-        const badge = document.getElementById('res-margin-badge');
-        const bps = data.financial_metrics.ebitda_margin_delta_bps || 0;
-        badge.textContent = `${bps >= 0 ? '+' : ''}${bps} bps EBITDA Delta`;
-        badge.className = bps >= 0 ?
-          'px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-          'px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-rose-500/20 text-rose-400 border border-rose-500/30';
-
-        document.getElementById('res-margin-impact').textContent = data.margin_impact;
-
-        const gList = document.getElementById('res-guidance');
-        gList.innerHTML = '';
-        data.management_guidance.forEach(g => {
-          const li = document.createElement('li');
-          li.textContent = g;
-          gList.appendChild(li);
-        });
-
-        const langMap = { hi: 'हिन्दी (Hindi)', gu: 'ગુજરાતી (Gujarati)', mr: 'मराठी (Marathi)', en: 'English' };
-        document.getElementById('res-lang-title').textContent = `🇮🇳 Regional Language Summary (${langMap[lang] || lang})`;
-        document.getElementById('res-vernacular').textContent = data.vernacular_summary;
+        renderResearchResult(data, lang);
       } catch (e) {
         alert('Analysis error: ' + e);
       } finally {
-        btn.innerHTML = '<span>📑</span><span>Analyze via Gemini 1.5 Pro</span>';
+        btn.innerHTML = '<span>📑</span><span>Analyze Filing</span>';
+      }
+    }
+
+    async function analyzeInterviewTranscript() {
+      const transcript = document.getElementById('interview-transcript').value.trim();
+      if (!transcript) {
+        alert('Please paste a CEO / earnings interview transcript');
+        return;
+      }
+      const lang = document.getElementById('research-lang').value;
+      const company = (document.getElementById('interview-company').value || '').trim() || 'NSE Listed Entity';
+      const execName = (document.getElementById('interview-exec').value || '').trim() || 'Management';
+      const ytUrl = (document.getElementById('interview-url').value || '').trim() || null;
+      const btn = document.getElementById('btn-analyze-interview');
+      btn.textContent = 'Analyzing Interview...';
+
+      try {
+        const res = await fetch('/api/v1/research/interview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            youtube_url: ytUrl,
+            transcript_text: transcript,
+            company_name: company,
+            executive_name: execName,
+            language: lang
+          })
+        });
+        const data = await res.json();
+        renderResearchResult(data, lang);
+      } catch (e) {
+        alert('Interview analysis error: ' + e);
+      } finally {
+        btn.innerHTML = '<span>🎙️</span><span>Analyze Interview Transcript</span>';
       }
     }
 
@@ -1714,7 +2355,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       connectWebSocket();
       refreshScorecard();
+      refreshStreamStatus();
       setInterval(refreshScorecard, 10000);
+      setInterval(refreshStreamStatus, 10000);
     });
   </script>
 </body>

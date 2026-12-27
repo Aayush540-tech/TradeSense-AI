@@ -1,3 +1,5 @@
+import re
+from collections import Counter
 import pytest
 from httpx import AsyncClient, ASGITransport
 from app.main import app
@@ -12,7 +14,7 @@ async def test_root_serves_html_dashboard():
         content = res.text
         assert "TradeSense AI" in content
         assert "Emotional Discipline Score" in content
-        assert "Gemini 1.5 Flash Copilot" in content
+        assert "Gemini Flash Copilot" in content
         assert "Conversational Strategy Backtesting" in content
         assert "SEBI" in content
         assert "Retail F&O Reality" in content
@@ -27,4 +29,17 @@ async def test_root_serves_html_dashboard():
         assert "Vernacular Multimodal Filing Analyzer" in content
         assert "Statutory Regulatory Notice" in content
         assert "tab-btn-active" in content
+        # Phase P2 UI wiring checks
+        assert "manual-trade-form" in content
+        assert "trade-journal-body" in content
+        assert "backtest-csv-input" in content
+        assert "backtest-trades-body" in content
+        assert "filing-dropzone" in content
+        assert "research-panel-interview" in content
+        assert "stream-broker-badge" in content
+
+        # Verify all HTML element IDs are unique
+        ids = re.findall(r'\bid="([^"]+)"', content)
+        dups = [k for k, v in Counter(ids).items() if v > 1]
+        assert dups == [], f"Duplicate HTML IDs found: {dups}"
 

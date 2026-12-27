@@ -72,3 +72,46 @@ async def test_sample_strategies_endpoint():
         assert len(strategies) >= 3
         assert any("200 EMA" in s["title"] for s in strategies)
 
+
+@pytest.mark.anyio
+async def test_custom_csv_backtest_endpoint():
+    # Generate a raw OHLCV CSV (without precomputed EMA/RSI columns) with an oscillating trend
+    lines = ["date,open,high,low,close,volume"]
+    price = 24000.0
+    for idx in range(120):
+        # Create wave so close crosses above and below EMA cleanly
+        wave = 18.0 if (idx % 30) < 18 else -22.0
+        open_p = price
+        close_p = round(open_p + wave, 2)
+        high_p = round(max(open_p, close_p) + 12.0, 2)
+        low_p = round(min(open_p, close_p) - 12.0, 2)
+        price = close_p
+        lines.append(f"2026-11-{(idx // 40) + 1:02d}T{9 + (idx % 6):02d}:{(idx * 5) % 60:02d}:00,{open_p},{high_p},{low_p},{close_p},100000")
+    csv_bytes = "\n".join(lines).encode("utf-8")
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.post(
+            "/api/v1/backtest/run-csv",
+            files={"file": ("my_nifty.csv", csv_bytes, "text/csv")},
+            data={
+                "prompt": "Buy Nifty when 5-min candle crosses above 200 EMA",
+                "symbol": "MY_NIFTY",
+                "initial_capital": "500000",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["symbol"] == "MY_NIFTY"
+        assert body["total_candles_analyzed"] == 120
+        assert body["total_trades"] >= 1
+        assert len(body["recent_trades"]) >= 1
+
+        # Verify invalid CSV returns HTTP 400 cleanly
+        bad_res = await ac.post(
+            "/api/v1/backtest/run-csv",
+            files={"file": ("bad.csv", b"foo,bar\n1,2\n", "text/csv")},
+            data={"prompt": "200 EMA"},
+        )
+        assert bad_res.status_code == 400
+

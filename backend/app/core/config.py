@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     PORT: int = 8000
     HOST: str = "0.0.0.0"
 
+    # Local SQLite Persistence (Personal Trade Journal & Paper Trading)
+    SQLITE_DB_PATH: str = os.path.join(_BACKEND_DIR, "data", "tradesense.db")
+
     # Redis / Cloud Memorystore
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379

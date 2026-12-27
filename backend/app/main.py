@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
+from app.core.database import local_db
 from app.core.redis_client import redis_client
 from app.services.market_feed import market_feed
 from app.routers import stream, chat, research, risk, backtest
@@ -20,8 +21,9 @@ logger = logging.getLogger("tradesense")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Connect Redis and start market ingestion feed
+    # Startup: Initialize local SQLite DB, connect Redis, and start market ingestion feed
     logger.info("Initializing TradeSense AI Backend...")
+    local_db.init_db()
     await redis_client.connect()
     await market_feed.start()
     yield

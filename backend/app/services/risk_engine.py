@@ -1,16 +1,18 @@
-import asyncio
+import csv
+import io
 from datetime import datetime, timezone, timedelta
 import logging
 import uuid
 from typing import Dict, List, Optional
 
-from app.core.config import settings
+from app.core.database import local_db
 from app.core.redis_client import redis_client
 from app.schemas.risk import (
     TradeOrder,
     PortfolioState,
     BehavioralRiskAlert,
     DisciplineScorecard,
+    DailyDisciplineRecord,
 )
 from app.schemas.market import StreamMessage
 from app.services.market_feed import market_feed
@@ -20,33 +22,97 @@ logger = logging.getLogger(__name__)
 
 class DisciplineRiskEngine:
     """
-    Background Behavioral Risk Intelligence Engine:
-    Continuously monitors connected portfolio trades in real time.
-    Detects emotional & revenge trading, position sizing breaches (>10% capital),
-    and enforces cooldown states with Gemini-synthesized rational alerts.
+    Background Behavioral Risk Intelligence Engine with local SQLite persistence.
+    Continuously monitors portfolio trades in real time, detects revenge trading,
+    position sizing breaches (>10% capital), and daily max drawdown breaches,
+    and persists all trades, alerts, and daily discipline scores locally.
     """
 
     def __init__(self):
-        self.portfolios: Dict[str, PortfolioState] = {
-            "trader_default": PortfolioState()
-        }
-        self.trade_history: Dict[str, List[TradeOrder]] = {
-            "trader_default": []
-        }
-        self.active_alerts: Dict[str, List[BehavioralRiskAlert]] = {
-            "trader_default": []
-        }
-        self.cooldown_until: Dict[str, Optional[datetime]] = {
-            "trader_default": None
-        }
+        self.portfolios: Dict[str, PortfolioState] = {}
+        self.trade_history: Dict[str, List[TradeOrder]] = {}
+        self.active_alerts: Dict[str, List[BehavioralRiskAlert]] = {}
+        self.cooldown_until: Dict[str, Optional[datetime]] = {}
 
-    def get_portfolio(self, user_id: str = "trader_default") -> PortfolioState:
-        if user_id not in self.portfolios:
+    def _ensure_loaded(self, user_id: str):
+        """Lazy-loads persisted user state from local SQLite if not cached in memory."""
+        if user_id in self.portfolios:
+            return
+
+        saved_portfolio = local_db.load_portfolio(user_id)
+        if saved_portfolio:
+            cooldown_str = saved_portfolio.get("cooldown_until")
+            self.portfolios[user_id] = PortfolioState(
+                user_id=user_id,
+                total_capital=saved_portfolio["total_capital"],
+                available_margin=saved_portfolio["available_margin"],
+                realized_pnl_today=saved_portfolio["realized_pnl_today"],
+                unrealized_pnl=saved_portfolio["unrealized_pnl"],
+                max_daily_drawdown_limit=saved_portfolio["max_daily_drawdown_limit"],
+                total_trades_today=saved_portfolio["total_trades_today"],
+            )
+            self.cooldown_until[user_id] = (
+                self._safe_parse_time(cooldown_str) if cooldown_str else None
+            )
+            self.trade_history[user_id] = [
+                TradeOrder(**row) for row in local_db.load_trades(user_id)
+            ]
+            self.active_alerts[user_id] = [
+                BehavioralRiskAlert(**row) for row in local_db.load_alerts(user_id)
+            ]
+        else:
             self.portfolios[user_id] = PortfolioState(user_id=user_id)
             self.trade_history[user_id] = []
             self.active_alerts[user_id] = []
             self.cooldown_until[user_id] = None
+
+    def clear_memory_cache(self):
+        """Clears in-memory cache so subsequent calls reload cleanly from SQLite."""
+        self.portfolios.clear()
+        self.trade_history.clear()
+        self.active_alerts.clear()
+        self.cooldown_until.clear()
+
+    def _persist_portfolio_and_snapshot(self, user_id: str):
+        portfolio = self.portfolios[user_id]
+        cooldown = self.cooldown_until.get(user_id)
+        local_db.upsert_portfolio(
+            portfolio.model_dump(),
+            cooldown_until=cooldown.isoformat() if cooldown else None,
+        )
+        scorecard = self.get_scorecard(user_id)
+        # Use IST date (UTC+5:30) for Indian trading day journal
+        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        local_db.upsert_daily_snapshot(
+            user_id=user_id,
+            trade_date=ist_now.strftime("%Y-%m-%d"),
+            discipline_score=scorecard.discipline_score,
+            risk_level=scorecard.risk_level,
+            total_trades=portfolio.total_trades_today,
+            realized_pnl=portfolio.realized_pnl_today,
+            alerts_count=len(self.active_alerts.get(user_id, [])),
+        )
+
+    def get_portfolio(self, user_id: str = "trader_default") -> PortfolioState:
+        self._ensure_loaded(user_id)
         return self.portfolios[user_id]
+
+    def update_portfolio_settings(
+        self,
+        user_id: str = "trader_default",
+        total_capital: Optional[float] = None,
+        max_daily_drawdown_limit: Optional[float] = None,
+    ) -> PortfolioState:
+        """Updates and persists personal capital & daily drawdown circuit limit."""
+        self._ensure_loaded(user_id)
+        portfolio = self.portfolios[user_id]
+        if total_capital is not None:
+            portfolio.total_capital = round(total_capital, 2)
+            portfolio.available_margin = round(max(0.0, total_capital + portfolio.realized_pnl_today), 2)
+        if max_daily_drawdown_limit is not None:
+            portfolio.max_daily_drawdown_limit = round(max_daily_drawdown_limit, 2)
+        self._persist_portfolio_and_snapshot(user_id)
+        return portfolio
 
     async def record_trade(
         self,
@@ -54,35 +120,41 @@ class DisciplineRiskEngine:
         user_id: str = "trader_default"
     ) -> Optional[BehavioralRiskAlert]:
         """
-        Ingests a trade order, updates portfolio state, and evaluates behavioral risk rules.
+        Ingests a trade order, updates portfolio state, persists to local SQLite,
+        and evaluates behavioral risk rules.
         """
-        portfolio = self.get_portfolio(user_id)
+        self._ensure_loaded(user_id)
+        portfolio = self.portfolios[user_id]
         trades = self.trade_history[user_id]
 
-        # Parse timestamp safely
-        try:
-            order_time = datetime.fromisoformat(order.timestamp.replace("Z", "+00:00"))
-        except Exception:
-            order_time = datetime.now(timezone.utc)
+        order_time = self._safe_parse_time(order.timestamp)
 
         # Update portfolio accounting
         portfolio.total_trades_today += 1
         if order.pnl is not None:
-            portfolio.realized_pnl_today += order.pnl
+            portfolio.realized_pnl_today = round(portfolio.realized_pnl_today + order.pnl, 2)
+            portfolio.available_margin = round(
+                max(0.0, portfolio.total_capital + portfolio.realized_pnl_today), 2
+            )
         trades.append(order)
 
-        # Cache order in Redis
+        # Persist trade immediately to local SQLite
+        local_db.insert_trade(user_id, order.model_dump())
+
+        # Cache latest order in Redis
         await redis_client.set_json(
             f"user:{user_id}:last_trade",
             order.model_dump(),
             ttl_seconds=86400
         )
 
+        triggered_alert: Optional[BehavioralRiskAlert] = None
+
         # 1. Check Rule: Over-Leveraging (>10% of total capital in one position)
-        capital_ratio = order.capital_allocated / portfolio.total_capital
+        capital_ratio = order.capital_allocated / max(portfolio.total_capital, 1.0)
         if capital_ratio > 0.10:
             pct_formatted = round(capital_ratio * 100, 1)
-            alert = self._create_alert(
+            triggered_alert = self._create_alert(
                 user_id=user_id,
                 alert_type="OVER_LEVERAGING",
                 severity="WARNING",
@@ -91,13 +163,11 @@ class DisciplineRiskEngine:
                 nudge_hi=f"आपने अपने कुल कैपिटल का {pct_formatted}% एक ही ट्रेड में लगा दिया है। भारी नुकसान से बचने के लिए प्रति ट्रेड अधिकतम 2% जोखिम नियम का पालन करें।",
                 cooldown_minutes=5
             )
-            await self._dispatch_alert(alert)
-            return alert
 
         # 2. Check Rule: Max Daily Drawdown Breach
-        if portfolio.realized_pnl_today <= -portfolio.max_daily_drawdown_limit:
+        elif portfolio.realized_pnl_today <= -portfolio.max_daily_drawdown_limit:
             loss_formatted = abs(round(portfolio.realized_pnl_today, 2))
-            alert = self._create_alert(
+            triggered_alert = self._create_alert(
                 user_id=user_id,
                 alert_type="MAX_DRAWDOWN_BREACH",
                 severity="CRITICAL",
@@ -107,32 +177,34 @@ class DisciplineRiskEngine:
                 cooldown_minutes=60
             )
             self.cooldown_until[user_id] = datetime.now(timezone.utc) + timedelta(minutes=60)
-            await self._dispatch_alert(alert)
-            return alert
 
         # 3. Check Rule: Revenge Trading (>5 trades in 30 minutes following a loss)
-        cutoff_30m = order_time - timedelta(minutes=30)
-        recent_trades = [
-            t for t in trades
-            if self._safe_parse_time(t.timestamp) >= cutoff_30m
-        ]
+        else:
+            cutoff_30m = order_time - timedelta(minutes=30)
+            recent_trades = [
+                t for t in trades
+                if self._safe_parse_time(t.timestamp) >= cutoff_30m
+            ]
+            has_earlier_loss = any((t.pnl or 0) < 0 for t in recent_trades[:-1])
 
-        # Check if there is an earlier loss within this window
-        has_earlier_loss = any((t.pnl or 0) < 0 for t in recent_trades[:-1])
+            if len(recent_trades) >= 5 and has_earlier_loss:
+                triggered_alert = self._create_alert(
+                    user_id=user_id,
+                    alert_type="REVENGE_TRADING",
+                    severity="CRITICAL",
+                    trigger_reason=f"Revenge trading pattern detected: {len(recent_trades)} trades executed in under 30 minutes following a loss.",
+                    nudge_en="You are displaying signs of revenge trading with rapid consecutive orders after a loss. Take a 15-minute emotional cooldown to reset.",
+                    nudge_hi="नुकसान के बाद आप लगातार तेजी से ट्रेड ले रहे हैं (रिवेंज ट्रेडिंग)। कृपया 15 मिनट का ब्रेक लें और अपनी रणनीति की समीक्षा करें।",
+                    cooldown_minutes=15
+                )
+                self.cooldown_until[user_id] = datetime.now(timezone.utc) + timedelta(minutes=15)
 
-        if len(recent_trades) >= 5 and has_earlier_loss:
-            alert = self._create_alert(
-                user_id=user_id,
-                alert_type="REVENGE_TRADING",
-                severity="CRITICAL",
-                trigger_reason=f"Revenge trading pattern detected: {len(recent_trades)} trades executed in under 30 minutes following a loss.",
-                nudge_en="You are displaying signs of revenge trading with rapid consecutive orders after a loss. Take a 15-minute emotional cooldown to reset.",
-                nudge_hi="नुकसान के बाद आप लगातार तेजी से ट्रेड ले रहे हैं (रिवेंज ट्रेडिंग)। कृपया 15 मिनट का ब्रेक लें और अपनी रणनीति की समीक्षा करें।",
-                cooldown_minutes=15
-            )
-            self.cooldown_until[user_id] = datetime.now(timezone.utc) + timedelta(minutes=15)
-            await self._dispatch_alert(alert)
-            return alert
+        # Persist updated portfolio, cooldown, and daily discipline snapshot
+        self._persist_portfolio_and_snapshot(user_id)
+
+        if triggered_alert:
+            await self._dispatch_alert(triggered_alert)
+            return triggered_alert
 
         return None
 
@@ -140,7 +212,10 @@ class DisciplineRiskEngine:
         if not ts_str:
             return datetime.now(timezone.utc)
         try:
-            return datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt
         except Exception:
             return datetime.now(timezone.utc)
 
@@ -165,6 +240,7 @@ class DisciplineRiskEngine:
             timestamp=datetime.now(timezone.utc).isoformat()
         )
         self.active_alerts[user_id].append(alert)
+        local_db.insert_alert(user_id, alert.model_dump())
         return alert
 
     async def _dispatch_alert(self, alert: BehavioralRiskAlert):
@@ -183,7 +259,7 @@ class DisciplineRiskEngine:
         """
         Calculates real-time Behavioral Discipline Score (0-100) based on historical violations.
         """
-        portfolio = self.get_portfolio(user_id)
+        self._ensure_loaded(user_id)
         trades = self.trade_history[user_id]
         alerts = self.active_alerts[user_id]
 
@@ -238,6 +314,8 @@ class DisciplineRiskEngine:
             feedback.append("Position sizing exceeded 10% limit. Cap per-trade risk to 1-2% of total equity.")
         if revenge_count > 0:
             feedback.append("Revenge trading detected today. Review trading rules and maintain a trading journal.")
+        if drawdown_count > 0:
+            feedback.append("Daily max drawdown limit breached. Step away from the terminal for the rest of the session.")
         if not feedback:
             feedback.append("Excellent emotional discipline maintained. Trading within mathematical risk parameters.")
 
@@ -255,10 +333,35 @@ class DisciplineRiskEngine:
         )
 
     def get_recent_alerts(self, user_id: str = "trader_default") -> List[BehavioralRiskAlert]:
+        self._ensure_loaded(user_id)
         return list(reversed(self.active_alerts.get(user_id, [])))
 
+    def get_trades(self, user_id: str = "trader_default", limit: int = 50) -> List[TradeOrder]:
+        self._ensure_loaded(user_id)
+        return list(reversed(self.trade_history.get(user_id, [])[-limit:]))
+
+    def get_history(self, user_id: str = "trader_default", days: int = 30) -> List[DailyDisciplineRecord]:
+        rows = local_db.load_history(user_id, days=days)
+        return [DailyDisciplineRecord(**r) for r in rows]
+
+    def export_trades_csv(self, user_id: str = "trader_default") -> str:
+        self._ensure_loaded(user_id)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow([
+            "order_id", "timestamp", "symbol", "transaction_type",
+            "quantity", "price", "capital_allocated", "pnl"
+        ])
+        for t in self.trade_history.get(user_id, []):
+            writer.writerow([
+                t.order_id, t.timestamp, t.symbol, t.transaction_type,
+                t.quantity, t.price, t.capital_allocated, t.pnl or 0.0
+            ])
+        return buf.getvalue()
+
     def reset_state(self, user_id: str = "trader_default"):
-        """Resets behavioral metrics for demo/testing purposes."""
+        """Resets user trade history, alerts, and scorecard in memory and local SQLite."""
+        local_db.clear_user_data(user_id)
         self.portfolios[user_id] = PortfolioState(user_id=user_id)
         self.trade_history[user_id] = []
         self.active_alerts[user_id] = []
@@ -266,4 +369,3 @@ class DisciplineRiskEngine:
 
 
 risk_engine = DisciplineRiskEngine()
-

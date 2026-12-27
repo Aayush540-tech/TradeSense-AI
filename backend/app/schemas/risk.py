@@ -24,6 +24,21 @@ class PortfolioState(BaseModel):
     total_trades_today: int = Field(default=0)
 
 
+class PortfolioSettingsUpdate(BaseModel):
+    total_capital: Optional[float] = Field(default=None, gt=0, description="Personal trading capital in INR")
+    max_daily_drawdown_limit: Optional[float] = Field(default=None, gt=0, description="Max daily loss limit in INR")
+
+
+class DailyDisciplineRecord(BaseModel):
+    trade_date: str
+    discipline_score: int
+    risk_level: Literal["SAFE", "MODERATE", "ELEVATED", "DANGEROUS"]
+    total_trades: int
+    realized_pnl: float
+    alerts_count: int
+    updated_at: str
+
+
 class BehavioralRiskAlert(BaseModel):
     alert_id: str
     alert_type: Literal["REVENGE_TRADING", "OVER_LEVERAGING", "MAX_DRAWDOWN_BREACH", "COOLDOWN_ACTIVE"]

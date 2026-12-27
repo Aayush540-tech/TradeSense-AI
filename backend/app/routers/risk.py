@@ -3,12 +3,15 @@ import logging
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Query
+from fastapi.responses import PlainTextResponse
 from app.services.risk_engine import risk_engine
 from app.schemas.risk import (
     TradeOrder,
     PortfolioState,
+    PortfolioSettingsUpdate,
     BehavioralRiskAlert,
     DisciplineScorecard,
+    DailyDisciplineRecord,
 )
 
 logger = logging.getLogger(__name__)
@@ -53,6 +56,50 @@ async def get_portfolio_status(
 ):
     """Returns current portfolio balance, available margin, and daily realized PnL."""
     return risk_engine.get_portfolio(user_id=user_id)
+
+
+@router.patch("/portfolio/settings", response_model=PortfolioState)
+async def update_portfolio_settings(
+    payload: PortfolioSettingsUpdate,
+    user_id: str = Query("trader_default", description="User / Trader ID")
+):
+    """Updates personal trading capital and max daily drawdown limit (persisted in local SQLite)."""
+    return risk_engine.update_portfolio_settings(
+        user_id=user_id,
+        total_capital=payload.total_capital,
+        max_daily_drawdown_limit=payload.max_daily_drawdown_limit,
+    )
+
+
+@router.get("/trades", response_model=List[TradeOrder])
+async def get_recorded_trades(
+    user_id: str = Query("trader_default", description="User / Trader ID"),
+    limit: int = Query(50, ge=1, le=500, description="Maximum trades to return")
+):
+    """Returns persisted trade journal entries (newest first)."""
+    return risk_engine.get_trades(user_id=user_id, limit=limit)
+
+
+@router.get("/history", response_model=List[DailyDisciplineRecord])
+async def get_discipline_history(
+    user_id: str = Query("trader_default", description="User / Trader ID"),
+    days: int = Query(30, ge=1, le=365, description="Number of past trading days")
+):
+    """Returns daily discipline score and realized PnL history from local SQLite."""
+    return risk_engine.get_history(user_id=user_id, days=days)
+
+
+@router.get("/export", response_class=PlainTextResponse)
+async def export_trade_journal_csv(
+    user_id: str = Query("trader_default", description="User / Trader ID")
+):
+    """Exports the personal trade journal as a downloadable CSV file."""
+    csv_content = risk_engine.export_trades_csv(user_id=user_id)
+    return PlainTextResponse(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="tradesense_journal.csv"'},
+    )
 
 
 @router.post("/simulate/revenge-trading", response_model=BehavioralRiskAlert)

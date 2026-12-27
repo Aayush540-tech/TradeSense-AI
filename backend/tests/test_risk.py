@@ -151,3 +151,64 @@ async def test_simulate_revenge_trading_api():
         assert scorecard["active_cooldown"]
         assert scorecard["discipline_score"] < 100
 
+
+@pytest.mark.anyio
+async def test_sqlite_persistence_across_restart_and_journal_endpoints():
+    uid = "persist_user"
+    risk_engine.reset_state(uid)
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # 1. Update personal capital & drawdown limits
+        set_res = await ac.patch(
+            f"/api/v1/risk/portfolio/settings?user_id={uid}",
+            json={"total_capital": 200000.0, "max_daily_drawdown_limit": 10000.0},
+        )
+        assert set_res.status_code == 200
+        assert set_res.json()["total_capital"] == 200000.0
+        assert set_res.json()["max_daily_drawdown_limit"] == 10000.0
+
+        # 2. Record a trade via API
+        trade_payload = {
+            "order_id": "ord_persist_1",
+            "symbol": "NIFTY24DEC24200CE",
+            "transaction_type": "BUY",
+            "quantity": 75,
+            "price": 150.0,
+            "capital_allocated": 11250.0,
+            "pnl": 2250.0,
+        }
+        rec_res = await ac.post(f"/api/v1/risk/orders/record?user_id={uid}", json=trade_payload)
+        assert rec_res.status_code == 200
+
+        # 3. Simulate full server restart by clearing in-memory risk_engine caches
+        risk_engine.clear_memory_cache()
+
+        # 4. Verify portfolio settings, PnL, trades, history, and CSV export reload from SQLite
+        port_res = await ac.get(f"/api/v1/risk/portfolio?user_id={uid}")
+        assert port_res.status_code == 200
+        port = port_res.json()
+        assert port["total_capital"] == 200000.0
+        assert port["max_daily_drawdown_limit"] == 10000.0
+        assert port["realized_pnl_today"] == 2250.0
+        assert port["total_trades_today"] == 1
+
+        trades_res = await ac.get(f"/api/v1/risk/trades?user_id={uid}")
+        assert trades_res.status_code == 200
+        trades = trades_res.json()
+        assert len(trades) == 1
+        assert trades[0]["order_id"] == "ord_persist_1"
+
+        hist_res = await ac.get(f"/api/v1/risk/history?user_id={uid}&days=7")
+        assert hist_res.status_code == 200
+        history = hist_res.json()
+        assert len(history) >= 1
+        assert history[0]["realized_pnl"] == 2250.0
+        assert history[0]["discipline_score"] == 100
+
+        csv_res = await ac.get(f"/api/v1/risk/export?user_id={uid}")
+        assert csv_res.status_code == 200
+        assert "text/csv" in csv_res.headers["content-type"]
+        assert "ord_persist_1" in csv_res.text
+        assert "NIFTY24DEC24200CE" in csv_res.text
+

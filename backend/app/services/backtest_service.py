@@ -1,7 +1,8 @@
+import io
 import logging
 import os
 import re
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
@@ -48,6 +49,59 @@ class ConversationalBacktestEngine:
         self._df_cache = df
         return df.copy()
 
+    @staticmethod
+    def _prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Normalizes an OHLCV DataFrame (from built-in sample or user-uploaded CSV)
+        and automatically calculates EMA 20/50/200 and RSI 14 if missing.
+        """
+        df = df.copy()
+        df.columns = [str(c).strip().lower() for c in df.columns]
+
+        # Normalize timestamp column aliases
+        if "timestamp" not in df.columns:
+            for alias in ("datetime", "date", "time"):
+                if alias in df.columns:
+                    df["timestamp"] = df[alias].astype(str)
+                    break
+            else:
+                df["timestamp"] = [f"Bar {idx}" for idx in range(len(df))]
+
+        required = ["open", "high", "low", "close"]
+        missing = [c for c in required if c not in df.columns]
+        if missing:
+            raise ValueError(f"CSV is missing required OHLC columns: {', '.join(missing)}")
+
+        for col in required:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+        df = df.dropna(subset=required).reset_index(drop=True)
+
+        if len(df) < 20:
+            raise ValueError("CSV must contain at least 20 valid OHLC rows to run a backtest.")
+
+        if "ema_20" not in df.columns:
+            df["ema_20"] = df["close"].ewm(span=20, adjust=False).mean().round(2)
+        if "ema_50" not in df.columns:
+            df["ema_50"] = df["close"].ewm(span=50, adjust=False).mean().round(2)
+        if "ema_200" not in df.columns:
+            df["ema_200"] = df["close"].ewm(span=200, adjust=False).mean().round(2)
+        if "rsi_14" not in df.columns:
+            delta = df["close"].diff()
+            gain = delta.where(delta > 0, 0).rolling(window=14).mean()
+            loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+            rs = gain / loss.replace(0, np.nan)
+            df["rsi_14"] = (100 - (100 / (1 + rs))).fillna(50.0).round(2)
+
+        return df
+
+    def run_backtest_from_csv(self, req: BacktestRequest, csv_bytes: bytes) -> BacktestResult:
+        try:
+            df = pd.read_csv(io.BytesIO(csv_bytes))
+        except Exception as e:
+            raise ValueError(f"Could not parse uploaded CSV: {e}") from e
+        prepared_df = self._prepare_dataframe(df)
+        return self.run_backtest(req, custom_df=prepared_df)
+
     def parse_natural_language_strategy(self, prompt: str) -> dict:
         """
         Parses user's natural language input into deterministic backtesting rules.
@@ -89,8 +143,8 @@ class ConversationalBacktestEngine:
 
         return rules
 
-    def run_backtest(self, req: BacktestRequest) -> BacktestResult:
-        df = self._load_data()
+    def run_backtest(self, req: BacktestRequest, custom_df: Optional[pd.DataFrame] = None) -> BacktestResult:
+        df = custom_df if custom_df is not None else self._load_data()
         strategy_info = self.parse_natural_language_strategy(req.prompt)
 
         equity = req.initial_capital
@@ -229,7 +283,7 @@ class ConversationalBacktestEngine:
             total_return_pct=total_return_pct,
             sharpe_ratio=sharpe,
             equity_curve=equity_curve,
-            recent_trades=trades[-10:],  # Return last 10 trades for audit
+            recent_trades=trades[-50:],  # Return up to last 50 trades for audit log
             disclaimer=disclaimer_text
         )
 

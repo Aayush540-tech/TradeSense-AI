@@ -37,7 +37,7 @@ class MarketFeedStatus(BaseModel):
 
 
 class StreamMessage(BaseModel):
-    type: Literal["TICK", "OPTION_CHAIN", "RISK_ALERT", "HEARTBEAT"]
+    type: Literal["TICK", "OPTION_CHAIN", "RISK_ALERT", "HEARTBEAT", "PAPER_UPDATE"]
     data: Any
     timestamp: str
     latency_ms: float

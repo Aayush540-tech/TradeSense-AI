@@ -3,6 +3,7 @@ import tempfile
 import pytest
 
 from app.core.database import local_db
+from app.services.paper_trading_service import paper_engine
 from app.services.risk_engine import risk_engine
 
 
@@ -16,5 +17,7 @@ def isolated_test_sqlite_db():
         test_db_path = os.path.join(tmp_dir, "test_tradesense.db")
         local_db.reconfigure(test_db_path)
         risk_engine.clear_memory_cache()
+        paper_engine.clear_memory_cache()
         yield test_db_path
         risk_engine.clear_memory_cache()
+        paper_engine.clear_memory_cache()

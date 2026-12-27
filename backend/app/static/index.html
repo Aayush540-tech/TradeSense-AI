@@ -156,6 +156,9 @@
         <a href="#cockpit" onclick="switchTab('backtest')" class="hover:text-white transition flex items-center space-x-1.5">
           <span>📈 Backtesting</span>
         </a>
+        <a href="#cockpit" onclick="switchTab('paper')" class="hover:text-white transition flex items-center space-x-1.5">
+          <span>🧪 Paper Trading</span>
+        </a>
         <a href="#cockpit" onclick="switchTab('research')" class="hover:text-white transition flex items-center space-x-1.5">
           <span>📑 Vernacular Research</span>
         </a>
@@ -818,6 +821,11 @@
         class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
         <span>📈</span><span class="hidden sm:inline">No-Code Backtest</span><span class="sm:hidden">Backtest</span>
       </button>
+      <button onclick="switchTab('paper')" id="tab-btn-paper"
+        class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
+        <span>🧪</span><span class="hidden sm:inline">Paper Trading</span><span class="sm:hidden">Paper</span>
+        <span class="ml-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-[#00D2D3] hidden md:inline-flex">LIVE SIM</span>
+      </button>
       <button onclick="switchTab('research')" id="tab-btn-research"
         class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
         <span>📑</span><span class="hidden sm:inline">Vernacular Research</span><span class="sm:hidden">Research</span>
@@ -1188,7 +1196,7 @@
           </button>
         </div>
 
-        <!-- Strategy Input + Run Button -->
+        <!-- Strategy Input + Run & Deploy Buttons -->
         <div class="flex flex-col sm:flex-row gap-3">
           <input type="text" id="backtest-input" value="Buy Nifty when 5-min candle crosses above 200 EMA with 1:2 risk-reward"
             class="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-[#0B72E7] transition-colors">
@@ -1196,6 +1204,10 @@
             class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center justify-center space-x-2 whitespace-nowrap"
             style="background:linear-gradient(135deg,#0B72E7,#3395FF);box-shadow:0 4px 16px rgba(11,114,231,0.3);">
             <span>⚡</span><span>Execute Backtest</span>
+          </button>
+          <button onclick="deployFromBacktest()" id="btn-deploy-paper"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#00D2D3] border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-200 flex items-center justify-center space-x-1.5 whitespace-nowrap">
+            <span>🚀</span><span>Deploy to Paper Trade →</span>
           </button>
         </div>
 
@@ -1459,6 +1471,292 @@
         </div>
       </div>
     </div>
+
+    <!-- TAB 5: LIVE PAPER TRADING & STRATEGY FORWARD-TESTING — Phase P3 -->
+    <div id="tab-paper" class="hidden space-y-6">
+
+      <!-- Virtual Portfolio KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="razor-card razor-card-glow rounded-xl p-4">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Virtual Equity</div>
+          <div id="paper-equity" class="text-xl font-extrabold font-mono text-white mt-1">₹5,00,000.00</div>
+          <div id="paper-return-pct" class="text-[11px] font-mono text-emerald-400 mt-0.5">+0.00% Return</div>
+        </div>
+        <div class="razor-card rounded-xl p-4">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Live MTM Unrealized</div>
+          <div id="paper-mtm" class="text-xl font-extrabold font-mono text-emerald-400 mt-1">₹0.00</div>
+          <div id="paper-margin-used" class="text-[11px] font-mono text-slate-500 mt-0.5">Margin: ₹0</div>
+        </div>
+        <div class="razor-card rounded-xl p-4">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Net Realized P&amp;L</div>
+          <div id="paper-realized" class="text-xl font-extrabold font-mono text-emerald-400 mt-1">₹0.00</div>
+          <div id="paper-charges" class="text-[11px] font-mono text-amber-400/90 mt-0.5">Charges: ₹0.00</div>
+        </div>
+        <div class="razor-card rounded-xl p-4">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Live Win Rate</div>
+          <div id="paper-winrate" class="text-xl font-extrabold font-mono text-[#00D2D3] mt-1">0.0%</div>
+          <div id="paper-closed-count" class="text-[11px] font-mono text-slate-500 mt-0.5">0 closed trades</div>
+        </div>
+        <div class="razor-card rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase tracking-wider">Free Virtual Cash</div>
+            <div id="paper-cash" class="text-lg font-extrabold font-mono text-slate-200 mt-1">₹5,00,000</div>
+          </div>
+          <button type="button" onclick="resetPaperAccount()"
+            class="mt-2 py-1 px-2.5 rounded-lg text-[10px] font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition-all">
+            🔄 Reset ₹5L Capital
+          </button>
+        </div>
+      </div>
+
+      <!-- Two-Column Execution Controls: Strategy Forward-Tester + Manual Order Ticket -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left (7 cols): Automated Strategy Forward-Tester -->
+        <div class="lg:col-span-7 razor-card razor-card-glow rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+                <span>🤖</span><span>Deploy Strategy on Live Market Ticks</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Evaluates real-time EMA/RSI candles with slippage, ₹20 brokerage &amp; 15:15 IST auto-square-off.</p>
+            </div>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-[#00D2D3] border border-cyan-500/25">Forward-Test</span>
+          </div>
+
+          <form id="paper-strategy-form" onsubmit="startPaperStrategy(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Natural Language Strategy Rule</label>
+              <input type="text" id="paper-strat-prompt" required
+                value="Buy Nifty when 5-min candle crosses above 200 EMA with 1:2 risk-reward"
+                class="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Symbol</label>
+                <select id="paper-strat-symbol" class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="NIFTY 50">NIFTY 50</option>
+                  <option value="BANKNIFTY">BANKNIFTY</option>
+                  <option value="FINNIFTY">FINNIFTY</option>
+                  <option value="SENSEX">SENSEX</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Candle Timeframe</label>
+                <select id="paper-strat-tf" class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="10">10s (Fast Test)</option>
+                  <option value="60" selected>1 Min Live</option>
+                  <option value="300">5 Min Live</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Allocation (₹)</label>
+                <input type="number" id="paper-strat-alloc" value="150000" min="10000" step="10000"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Slippage (%)</label>
+                <input type="number" id="paper-strat-slip" value="0.03" min="0" max="2" step="0.01"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Stop-Loss (%)</label>
+                <input type="number" id="paper-strat-sl" value="0.5" min="0.05" step="0.05"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Target (%)</label>
+                <input type="number" id="paper-strat-tgt" value="1.0" min="0.05" step="0.05"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Trailing SL % (opt)</label>
+                <input type="number" id="paper-strat-tsl" placeholder="Off" min="0.05" step="0.05"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span id="paper-strat-status" class="text-[11px] text-slate-400">Zero real money • Persisted in local SQLite</span>
+              <button type="submit" id="btn-start-paper-strategy"
+                class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center space-x-2"
+                style="background:linear-gradient(135deg,#0B72E7,#00D2D3);box-shadow:0 4px 16px rgba(11,114,231,0.35);">
+                <span>▶</span><span>Start Live Forward-Test</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right (5 cols): Quick Manual Paper Order Ticket -->
+        <div class="lg:col-span-5 razor-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">⚡ Quick Paper Order Ticket</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Manual fills feed Risk Guardian for tilt training</p>
+            </div>
+            <span id="paper-order-ltp" class="text-xs font-mono font-bold text-[#00D2D3] bg-cyan-500/10 px-2.5 py-1 rounded-lg border border-cyan-500/20">LTP: ₹24,150.00</span>
+          </div>
+
+          <form id="paper-order-form" onsubmit="submitPaperOrder(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Symbol</label>
+                <select id="paper-order-symbol" onchange="updatePaperTicketLtp()"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="NIFTY 50">NIFTY 50</option>
+                  <option value="BANKNIFTY">BANKNIFTY</option>
+                  <option value="FINNIFTY">FINNIFTY</option>
+                  <option value="SENSEX">SENSEX</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Side</label>
+                <select id="paper-order-side" class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="BUY">BUY (Long)</option>
+                  <option value="SELL">SELL (Short)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Order Type</label>
+                <select id="paper-order-type" onchange="toggleLimitPriceInput()"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+                  <option value="MARKET">MARKET</option>
+                  <option value="LIMIT">LIMIT</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Quantity</label>
+                <input type="number" id="paper-order-qty" value="25" min="1" required
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div id="paper-limit-wrap" class="hidden">
+                <label class="block text-[10px] text-slate-400 mb-1">Limit (₹)</label>
+                <input type="number" id="paper-order-limit" step="0.05" placeholder="24100"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Stop-Loss (%)</label>
+                <input type="number" id="paper-order-sl" value="0.5" min="0.05" step="0.05"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Target (%)</label>
+                <input type="number" id="paper-order-tgt" value="1.0" min="0.05" step="0.05"
+                  class="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-2 font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              </div>
+            </div>
+
+            <button type="submit" id="btn-place-paper-order"
+              class="w-full py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200"
+              style="background:linear-gradient(135deg,#059669,#10b981);box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+              ✅ Place Virtual Order
+            </button>
+            <div id="paper-order-status" class="text-[11px] text-slate-400 min-h-[16px]"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Active Forward-Testing Strategies -->
+      <div class="razor-card rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h4 class="text-sm font-bold text-white">📡 Active Strategy Forward-Testers</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Live EMA/RSI indicator telemetry &amp; Backtest vs. Live Win-Rate tracking</p>
+          </div>
+          <span class="text-[10px] font-mono text-slate-400">Real-Time WebSocket Sync</span>
+        </div>
+        <div id="paper-strategies-list" class="space-y-3 text-xs">
+          <div class="p-4 rounded-xl bg-black/30 border border-white/5 text-center text-slate-500">
+            No live forward-testing strategies deployed yet. Deploy one above or from Backtest Studio.
+          </div>
+        </div>
+      </div>
+
+      <!-- Open Virtual Positions & Pending Limit Orders -->
+      <div class="razor-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-white">📊 Open Virtual Positions (Live MTM)</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Auto-closes on Stop-Loss, Trailing SL, Target, or 15:15 IST square-off</p>
+          </div>
+          <span id="paper-open-count" class="text-xs font-mono text-[#3395FF] bg-blue-500/10 px-2.5 py-0.5 rounded-full border border-blue-500/20">0 Open</span>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-white/5 bg-black/30">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-[10px] uppercase text-slate-400 bg-white/[0.03]">
+              <tr>
+                <th class="px-3 py-2">Symbol</th>
+                <th class="px-3 py-2">Source</th>
+                <th class="px-3 py-2">Side</th>
+                <th class="px-3 py-2 text-right">Qty</th>
+                <th class="px-3 py-2 text-right">Entry (₹)</th>
+                <th class="px-3 py-2 text-right">LTP (₹)</th>
+                <th class="px-3 py-2 text-right">SL / Target</th>
+                <th class="px-3 py-2 text-right">Live MTM (₹)</th>
+                <th class="px-3 py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="paper-positions-body" class="divide-y divide-white/5 text-slate-300">
+              <tr>
+                <td colspan="9" class="px-3 py-6 text-center text-slate-500 font-sans">No open virtual positions.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="paper-pending-container" class="hidden pt-2 border-t border-white/5">
+          <div class="text-[11px] font-semibold text-amber-300 mb-2">⏳ Pending Virtual Limit Orders</div>
+          <div id="paper-pending-list" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+        </div>
+      </div>
+
+      <!-- Closed Paper Trades Ledger -->
+      <div class="razor-card rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h4 class="text-sm font-bold text-white">🧾 Closed Paper Trades Ledger</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Includes simulated ₹20/leg brokerage, STT, NSE fees &amp; 18% GST</p>
+          </div>
+          <a href="/api/v1/paper/export" download="tradesense_paper_trades.csv"
+            class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white/[0.04] hover:bg-white/[0.08] text-[#00D2D3] border border-cyan-500/20 transition-all">
+            ⬇ Export Paper CSV
+          </a>
+        </div>
+        <div class="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-white/5 bg-black/30">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-[10px] uppercase text-slate-400 bg-white/[0.03] sticky top-0">
+              <tr>
+                <th class="px-3 py-2">Symbol</th>
+                <th class="px-3 py-2">Source</th>
+                <th class="px-3 py-2">Side</th>
+                <th class="px-3 py-2 text-right">Qty</th>
+                <th class="px-3 py-2 text-right">Entry → Exit</th>
+                <th class="px-3 py-2 text-right">Gross (₹)</th>
+                <th class="px-3 py-2 text-right">Charges (₹)</th>
+                <th class="px-3 py-2 text-right">Net P&amp;L (₹)</th>
+                <th class="px-3 py-2">Exit Reason</th>
+              </tr>
+            </thead>
+            <tbody id="paper-trades-body" class="divide-y divide-white/5 text-slate-300">
+              <tr>
+                <td colspan="9" class="px-3 py-6 text-center text-slate-500 font-sans">No closed paper trades yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- STATUTORY SEBI DISCLAIMER FOOTER — Phase D refined -->
@@ -1478,11 +1776,13 @@
     let ws = null;
     let selectedBacktestCsvFile = null;
     let latestBacktestTrades = [];
+    let latestBacktestWinRate = null;
+    let liveMarketPrices = { 'NIFTY 50': 24150.0, 'BANKNIFTY': 51800.0, 'FINNIFTY': 23900.0, 'SENSEX': 79500.0 };
 
-    // Tab Switching (Phase D active/inactive pill styles)
+    // Tab Switching (Phase D/P3 active/inactive pill styles)
     function switchTab(tabId) {
       const baseBtn = 'flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200';
-      ['guardian', 'copilot', 'backtest', 'research'].forEach(t => {
+      ['guardian', 'copilot', 'backtest', 'paper', 'research'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         document.getElementById(`tab-btn-${t}`).className = `tab-btn-inactive ${baseBtn}`;
       });
@@ -1491,6 +1791,8 @@
 
       if (tabId === 'backtest' && !equityChartInstance) {
         initEquityChart();
+      } else if (tabId === 'paper') {
+        refreshPaperPortfolio();
       }
     }
 
@@ -1516,6 +1818,8 @@
             updateOptionChain(payload.data);
           } else if (payload.type === 'RISK_ALERT') {
             showRiskAlert(payload.data);
+          } else if (payload.type === 'PAPER_UPDATE') {
+            renderPaperPortfolio(payload.data);
           }
         } catch (e) {}
       };
@@ -1528,6 +1832,8 @@
     }
 
     function updateTick(tick) {
+      liveMarketPrices[tick.symbol] = tick.ltp;
+      updatePaperTicketLtp();
       const flashClass = tick.change_percent >= 0 ? 'flash-green' : 'flash-red';
       const formattedPrice = tick.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 });
       const chgSign = `${tick.change_percent >= 0 ? '+' : ''}${tick.change_percent}%`;
@@ -2050,6 +2356,7 @@
         if (discEl && data.disclaimer) discEl.lastElementChild.textContent = data.disclaimer;
 
         latestBacktestTrades = data.recent_trades || [];
+        latestBacktestWinRate = data.win_rate_pct;
         renderBacktestTrades(latestBacktestTrades);
         renderEquityChart(data.equity_curve);
       } catch (e) {
@@ -2351,11 +2658,437 @@
       }
     }
 
+    // ==================== LIVE PAPER TRADING (Phase P3) ====================
+    function fmtInr(val, showPlus = false) {
+      const n = Number(val || 0);
+      const sign = n < 0 ? '-' : (showPlus && n > 0 ? '+' : '');
+      return `${sign}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function updatePaperTicketLtp() {
+      const symEl = document.getElementById('paper-order-symbol');
+      const ltpEl = document.getElementById('paper-order-ltp');
+      if (!symEl || !ltpEl) return;
+      const ltp = liveMarketPrices[symEl.value] || 24150.0;
+      ltpEl.textContent = `LTP: ₹${Number(ltp).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function toggleLimitPriceInput() {
+      const type = document.getElementById('paper-order-type').value;
+      const wrap = document.getElementById('paper-limit-wrap');
+      if (type === 'LIMIT') {
+        wrap.classList.remove('hidden');
+        const sym = document.getElementById('paper-order-symbol').value;
+        const limitInput = document.getElementById('paper-order-limit');
+        if (!limitInput.value && liveMarketPrices[sym]) {
+          limitInput.value = liveMarketPrices[sym].toFixed(2);
+        }
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    async function deployFromBacktest() {
+      const prompt = document.getElementById('backtest-input').value.trim();
+      if (!prompt) return;
+      document.getElementById('paper-strat-prompt').value = prompt;
+      if (prompt.toLowerCase().includes('banknifty')) {
+        document.getElementById('paper-strat-symbol').value = 'BANKNIFTY';
+      } else {
+        document.getElementById('paper-strat-symbol').value = 'NIFTY 50';
+      }
+      switchTab('paper');
+      document.getElementById('cockpit').scrollIntoView({ behavior: 'smooth' });
+      const statusEl = document.getElementById('paper-strat-status');
+      if (statusEl) {
+        statusEl.textContent = 'Loaded strategy from Backtest Studio — click "Start Live Forward-Test" or adjust SL/Target.';
+        statusEl.className = 'text-[11px] text-[#00D2D3]';
+      }
+    }
+
+    async function refreshPaperPortfolio() {
+      try {
+        const res = await fetch('/api/v1/paper/portfolio');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderPaperPortfolio(data);
+      } catch (e) {}
+    }
+
+    function renderPaperPortfolio(data) {
+      if (!data) return;
+      if (data.market_prices) {
+        Object.assign(liveMarketPrices, data.market_prices);
+        updatePaperTicketLtp();
+      }
+
+      const eqEl = document.getElementById('paper-equity');
+      if (eqEl) eqEl.textContent = fmtInr(data.total_equity);
+
+      const retEl = document.getElementById('paper-return-pct');
+      if (retEl) {
+        const r = Number(data.total_return_pct || 0);
+        retEl.textContent = `${r >= 0 ? '+' : ''}${r.toFixed(2)}% Return`;
+        retEl.className = `text-[11px] font-mono mt-0.5 ${r >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+
+      const mtmEl = document.getElementById('paper-mtm');
+      if (mtmEl) {
+        const m = Number(data.unrealized_pnl || 0);
+        mtmEl.textContent = fmtInr(m, true);
+        mtmEl.className = `text-xl font-extrabold font-mono mt-1 ${m >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+      const marginEl = document.getElementById('paper-margin-used');
+      if (marginEl) marginEl.textContent = `Margin: ₹${Number(data.margin_used || 0).toLocaleString('en-IN')}`;
+
+      const realEl = document.getElementById('paper-realized');
+      if (realEl) {
+        const rn = Number(data.realized_net_pnl || 0);
+        realEl.textContent = fmtInr(rn, true);
+        realEl.className = `text-xl font-extrabold font-mono mt-1 ${rn >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+      const chgEl = document.getElementById('paper-charges');
+      if (chgEl) chgEl.textContent = `Charges: ₹${Number(data.total_charges || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+      const wrEl = document.getElementById('paper-winrate');
+      if (wrEl) wrEl.textContent = `${Number(data.win_rate_pct || 0).toFixed(1)}%`;
+      const cntEl = document.getElementById('paper-closed-count');
+      if (cntEl) cntEl.textContent = `${data.total_closed_trades || 0} closed trades`;
+
+      const cashEl = document.getElementById('paper-cash');
+      if (cashEl) cashEl.textContent = `₹${Number(data.cash_balance || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+
+      renderPaperStrategies(data.active_strategies || []);
+      renderPaperPositions(data.open_positions || []);
+      renderPaperPendingOrders(data.pending_orders || []);
+      renderPaperTrades(data.recent_trades || []);
+    }
+
+    function renderPaperStrategies(strats) {
+      const list = document.getElementById('paper-strategies-list');
+      if (!list) return;
+      list.innerHTML = '';
+      if (!strats.length) {
+        const empty = document.createElement('div');
+        empty.className = 'p-4 rounded-xl bg-black/30 border border-white/5 text-center text-slate-500';
+        empty.textContent = 'No live forward-testing strategies deployed yet. Deploy one above or from Backtest Studio.';
+        list.appendChild(empty);
+        return;
+      }
+      strats.forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3';
+
+        const left = document.createElement('div');
+        left.className = 'space-y-1';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex flex-wrap items-center gap-2';
+        const statusCls = s.status === 'RUNNING'
+          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          : s.status === 'PAUSED'
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-slate-700/40 text-slate-400 border-white/10';
+        const badge = document.createElement('span');
+        badge.className = `px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${statusCls}`;
+        badge.textContent = s.status;
+        const nameEl = document.createElement('span');
+        nameEl.className = 'font-bold text-white text-xs';
+        nameEl.textContent = `${s.name} (${s.symbol} · ${s.timeframe_seconds}s)`;
+        titleRow.appendChild(badge);
+        titleRow.appendChild(nameEl);
+
+        const sigEl = document.createElement('div');
+        sigEl.className = 'text-[11px] text-slate-400';
+        sigEl.textContent = `${s.parsed_rule_summary} — ${s.last_signal || ''}`;
+
+        const ind = s.latest_indicators || {};
+        const indEl = document.createElement('div');
+        indEl.className = 'text-[10px] font-mono text-cyan-300/90 flex flex-wrap gap-3';
+        if (ind.close !== undefined) {
+          indEl.textContent = `Spot: ${ind.close} | EMA20: ${ind.ema_20} | EMA50: ${ind.ema_50} | EMA200: ${ind.ema_200} | RSI14: ${ind.rsi_14}`;
+        }
+
+        left.appendChild(titleRow);
+        left.appendChild(sigEl);
+        if (indEl.textContent) left.appendChild(indEl);
+
+        const right = document.createElement('div');
+        right.className = 'flex flex-wrap items-center gap-3';
+
+        const statsBox = document.createElement('div');
+        statsBox.className = 'text-right font-mono text-[11px]';
+        const pnlEl = document.createElement('div');
+        pnlEl.className = `font-bold ${s.realized_net_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        pnlEl.textContent = `Net: ${fmtInr(s.realized_net_pnl, true)}`;
+        const wrLine = document.createElement('div');
+        wrLine.className = 'text-slate-400';
+        const btText = s.backtest_win_rate_pct !== null && s.backtest_win_rate_pct !== undefined
+          ? ` (BT: ${s.backtest_win_rate_pct}%)` : '';
+        wrLine.textContent = `Live: ${s.live_trades}T · ${s.win_rate_pct}% WR${btText}`;
+        statsBox.appendChild(pnlEl);
+        statsBox.appendChild(wrLine);
+        right.appendChild(statsBox);
+
+        if (s.status !== 'STOPPED') {
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          if (s.status === 'RUNNING') {
+            toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25';
+            toggleBtn.textContent = '⏸ Pause';
+            toggleBtn.onclick = () => controlPaperStrategy(s.strategy_id, 'pause');
+          } else {
+            toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25';
+            toggleBtn.textContent = '▶ Resume';
+            toggleBtn.onclick = () => controlPaperStrategy(s.strategy_id, 'resume');
+          }
+          const stopBtn = document.createElement('button');
+          stopBtn.type = 'button';
+          stopBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25';
+          stopBtn.textContent = '⏹ Stop';
+          stopBtn.onclick = () => controlPaperStrategy(s.strategy_id, 'stop');
+          right.appendChild(toggleBtn);
+          right.appendChild(stopBtn);
+        }
+
+        card.appendChild(left);
+        card.appendChild(right);
+        list.appendChild(card);
+      });
+    }
+
+    function renderPaperPositions(positions) {
+      const tbody = document.getElementById('paper-positions-body');
+      const countEl = document.getElementById('paper-open-count');
+      if (countEl) countEl.textContent = `${positions.length} Open`;
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!positions.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 9;
+        td.className = 'px-3 py-6 text-center text-slate-500 font-sans';
+        td.textContent = 'No open virtual positions.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      positions.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/[0.02]';
+        const pnlColor = p.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const slTxt = p.stop_loss_price ? `₹${p.stop_loss_price}` : '-';
+        const tgtTxt = p.target_price ? `₹${p.target_price}` : '-';
+        const cells = [
+          { text: p.symbol, cls: 'px-3 py-2 text-white font-semibold' },
+          { text: p.source === 'STRATEGY' ? '🤖 BOT' : '👤 MANUAL', cls: 'px-3 py-2 text-[10px] text-[#3395FF]' },
+          { text: p.side, cls: `px-3 py-2 font-bold ${p.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}` },
+          { text: String(p.quantity), cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `₹${Number(p.entry_price).toLocaleString('en-IN')}`, cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `₹${Number(p.current_price).toLocaleString('en-IN')}`, cls: 'px-3 py-2 text-right text-white font-semibold' },
+          { text: `${slTxt} / ${tgtTxt}`, cls: 'px-3 py-2 text-right text-[11px] text-slate-400' },
+          { text: `${fmtInr(p.unrealized_pnl, true)} (${p.return_pct >= 0 ? '+' : ''}${p.return_pct}%)`, cls: `px-3 py-2 text-right font-bold ${pnlColor}` }
+        ];
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          td.className = c.cls;
+          td.textContent = c.text;
+          tr.appendChild(td);
+        });
+        const actTd = document.createElement('td');
+        actTd.className = 'px-3 py-2 text-right';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-semibold bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/30';
+        closeBtn.textContent = 'Square Off';
+        closeBtn.onclick = () => closePaperPosition(p.position_id);
+        actTd.appendChild(closeBtn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderPaperPendingOrders(orders) {
+      const wrap = document.getElementById('paper-pending-container');
+      const list = document.getElementById('paper-pending-list');
+      if (!wrap || !list) return;
+      list.innerHTML = '';
+      if (!orders.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      orders.forEach(o => {
+        const pill = document.createElement('div');
+        pill.className = 'px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 flex items-center space-x-2';
+        const txt = document.createElement('span');
+        txt.textContent = `${o.side} ${o.quantity} ${o.symbol} @ Limit ₹${o.limit_price}`;
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'text-rose-400 hover:text-rose-200 font-bold';
+        cancelBtn.textContent = '✕';
+        cancelBtn.onclick = () => cancelPaperPendingOrder(o.order_id);
+        pill.appendChild(txt);
+        pill.appendChild(cancelBtn);
+        list.appendChild(pill);
+      });
+    }
+
+    function renderPaperTrades(trades) {
+      const tbody = document.getElementById('paper-trades-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!trades.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 9;
+        td.className = 'px-3 py-6 text-center text-slate-500 font-sans';
+        td.textContent = 'No closed paper trades yet.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      trades.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/[0.02]';
+        const netCls = t.net_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const grossCls = t.gross_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300';
+        const cells = [
+          { text: t.symbol, cls: 'px-3 py-2 text-white font-semibold' },
+          { text: t.source === 'STRATEGY' ? '🤖 BOT' : '👤 MANUAL', cls: 'px-3 py-2 text-[10px] text-[#3395FF]' },
+          { text: t.side, cls: `px-3 py-2 font-bold ${t.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}` },
+          { text: String(t.quantity), cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: `₹${t.entry_price} → ₹${t.exit_price}`, cls: 'px-3 py-2 text-right text-slate-300' },
+          { text: fmtInr(t.gross_pnl, true), cls: `px-3 py-2 text-right ${grossCls}` },
+          { text: `₹${Number(t.charges).toFixed(2)}`, cls: 'px-3 py-2 text-right text-amber-400/90' },
+          { text: fmtInr(t.net_pnl, true), cls: `px-3 py-2 text-right font-bold ${netCls}` },
+          { text: t.exit_reason, cls: 'px-3 py-2 text-[10px] text-slate-400' }
+        ];
+        cells.forEach(c => {
+          const td = document.createElement('td');
+          td.className = c.cls;
+          td.textContent = c.text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function startPaperStrategy(e) {
+      e.preventDefault();
+      const statusEl = document.getElementById('paper-strat-status');
+      const tslVal = document.getElementById('paper-strat-tsl').value;
+      const payload = {
+        prompt: document.getElementById('paper-strat-prompt').value.trim(),
+        symbol: document.getElementById('paper-strat-symbol').value,
+        timeframe_seconds: parseInt(document.getElementById('paper-strat-tf').value, 10),
+        capital_allocation: parseFloat(document.getElementById('paper-strat-alloc').value),
+        stop_loss_pct: parseFloat(document.getElementById('paper-strat-sl').value),
+        target_pct: parseFloat(document.getElementById('paper-strat-tgt').value),
+        trailing_sl_pct: tslVal ? parseFloat(tslVal) : null,
+        slippage_pct: parseFloat(document.getElementById('paper-strat-slip').value || '0.03'),
+        backtest_win_rate_pct: latestBacktestWinRate
+      };
+      statusEl.textContent = 'Deploying live forward-testing strategy...';
+      try {
+        const res = await fetch('/api/v1/paper/strategies/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `Error: ${data.detail || 'Failed to deploy'}`;
+          statusEl.className = 'text-[11px] text-rose-400';
+          return;
+        }
+        statusEl.textContent = `✅ Strategy "${data.name}" is now LIVE on ${data.symbol} ticks!`;
+        statusEl.className = 'text-[11px] text-emerald-400';
+        await refreshPaperPortfolio();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+        statusEl.className = 'text-[11px] text-rose-400';
+      }
+    }
+
+    async function controlPaperStrategy(strategyId, action) {
+      try {
+        await fetch(`/api/v1/paper/strategies/${strategyId}/${action}`, { method: 'POST' });
+        await refreshPaperPortfolio();
+      } catch (e) {}
+    }
+
+    async function submitPaperOrder(e) {
+      e.preventDefault();
+      const statusEl = document.getElementById('paper-order-status');
+      const orderType = document.getElementById('paper-order-type').value;
+      const limitVal = document.getElementById('paper-order-limit').value;
+      const payload = {
+        symbol: document.getElementById('paper-order-symbol').value,
+        side: document.getElementById('paper-order-side').value,
+        order_type: orderType,
+        limit_price: orderType === 'LIMIT' && limitVal ? parseFloat(limitVal) : null,
+        quantity: parseInt(document.getElementById('paper-order-qty').value, 10),
+        stop_loss_pct: parseFloat(document.getElementById('paper-order-sl').value),
+        target_pct: parseFloat(document.getElementById('paper-order-tgt').value),
+        feed_risk_guardian: true
+      };
+      statusEl.textContent = 'Placing virtual order...';
+      try {
+        const res = await fetch('/api/v1/paper/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `❌ ${data.detail || 'Order rejected'}`;
+          statusEl.className = 'text-[11px] text-rose-400 min-h-[16px]';
+          return;
+        }
+        statusEl.textContent = `✅ ${data.message}`;
+        statusEl.className = 'text-[11px] text-emerald-400 min-h-[16px]';
+        await refreshPaperPortfolio();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+        statusEl.className = 'text-[11px] text-rose-400 min-h-[16px]';
+      }
+    }
+
+    async function closePaperPosition(positionId) {
+      try {
+        await fetch(`/api/v1/paper/positions/${positionId}/close`, { method: 'POST' });
+        await refreshPaperPortfolio();
+        await refreshScorecard();
+      } catch (e) {}
+    }
+
+    async function cancelPaperPendingOrder(orderId) {
+      try {
+        await fetch(`/api/v1/paper/orders/${orderId}`, { method: 'DELETE' });
+        await refreshPaperPortfolio();
+      } catch (e) {}
+    }
+
+    async function resetPaperAccount() {
+      if (!confirm('Reset virtual paper trading account to ₹5,00,000 and clear paper history?')) return;
+      try {
+        await fetch('/api/v1/paper/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initial_capital: 500000.0 })
+        });
+        await refreshPaperPortfolio();
+      } catch (e) {}
+    }
+
     // Startup Initialization
     window.addEventListener('DOMContentLoaded', () => {
       connectWebSocket();
       refreshScorecard();
       refreshStreamStatus();
+      refreshPaperPortfolio();
       setInterval(refreshScorecard, 10000);
       setInterval(refreshStreamStatus, 10000);
     });

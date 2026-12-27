@@ -37,6 +37,14 @@ async def test_root_serves_html_dashboard():
         assert "filing-dropzone" in content
         assert "research-panel-interview" in content
         assert "stream-broker-badge" in content
+        # Phase P3 Paper Trading UI checks
+        assert "tab-paper" in content
+        assert "tab-btn-paper" in content
+        assert "btn-deploy-paper" in content
+        assert "paper-strategy-form" in content
+        assert "paper-order-form" in content
+        assert "paper-positions-body" in content
+        assert "paper-trades-body" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

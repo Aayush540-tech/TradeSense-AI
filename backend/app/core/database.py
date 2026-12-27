@@ -96,6 +96,84 @@ class LocalDatabase:
                         updated_at TEXT NOT NULL,
                         PRIMARY KEY (user_id, trade_date)
                     );
+
+                    CREATE TABLE IF NOT EXISTS paper_accounts (
+                        user_id TEXT PRIMARY KEY,
+                        initial_capital REAL NOT NULL,
+                        cash_balance REAL NOT NULL,
+                        realized_gross_pnl REAL NOT NULL,
+                        total_charges REAL NOT NULL,
+                        realized_net_pnl REAL NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS paper_positions (
+                        position_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        side TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        entry_price REAL NOT NULL,
+                        current_price REAL NOT NULL,
+                        stop_loss_price REAL,
+                        target_price REAL,
+                        trailing_sl_pct REAL,
+                        margin_used REAL NOT NULL,
+                        entry_charges REAL NOT NULL,
+                        source TEXT NOT NULL,
+                        strategy_id TEXT,
+                        opened_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_paper_positions_user
+                        ON paper_positions (user_id);
+
+                    CREATE TABLE IF NOT EXISTS paper_trades (
+                        trade_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        position_id TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        side TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        entry_price REAL NOT NULL,
+                        exit_price REAL NOT NULL,
+                        gross_pnl REAL NOT NULL,
+                        charges REAL NOT NULL,
+                        net_pnl REAL NOT NULL,
+                        return_pct REAL NOT NULL,
+                        exit_reason TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        strategy_id TEXT,
+                        opened_at TEXT NOT NULL,
+                        closed_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_paper_trades_user_ts
+                        ON paper_trades (user_id, closed_at);
+
+                    CREATE TABLE IF NOT EXISTS paper_strategies (
+                        strategy_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        prompt TEXT NOT NULL,
+                        parsed_rule_summary TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        timeframe_seconds INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        capital_allocation REAL NOT NULL,
+                        risk_per_trade_pct REAL NOT NULL,
+                        stop_loss_pct REAL NOT NULL,
+                        target_pct REAL NOT NULL,
+                        trailing_sl_pct REAL,
+                        slippage_pct REAL NOT NULL,
+                        auto_square_off_ist INTEGER NOT NULL,
+                        live_trades INTEGER NOT NULL,
+                        winning_trades INTEGER NOT NULL,
+                        realized_net_pnl REAL NOT NULL,
+                        backtest_win_rate_pct REAL,
+                        last_signal TEXT,
+                        started_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_paper_strategies_user
+                        ON paper_strategies (user_id);
                     """
                 )
             self._initialized = True
@@ -318,6 +396,249 @@ class LocalDatabase:
                 conn.execute("DELETE FROM risk_trades WHERE user_id = ?", (user_id,))
                 conn.execute("DELETE FROM risk_alerts WHERE user_id = ?", (user_id,))
                 conn.execute("DELETE FROM discipline_history WHERE user_id = ?", (user_id,))
+
+    # ---------------- Paper Trading Persistence ----------------
+
+    def upsert_paper_account(self, account_dict: Dict[str, Any]):
+        self._ensure_init()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO paper_accounts (
+                        user_id, initial_capital, cash_balance,
+                        realized_gross_pnl, total_charges, realized_net_pnl, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        initial_capital = excluded.initial_capital,
+                        cash_balance = excluded.cash_balance,
+                        realized_gross_pnl = excluded.realized_gross_pnl,
+                        total_charges = excluded.total_charges,
+                        realized_net_pnl = excluded.realized_net_pnl,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        account_dict["user_id"],
+                        account_dict["initial_capital"],
+                        account_dict["cash_balance"],
+                        account_dict["realized_gross_pnl"],
+                        account_dict["total_charges"],
+                        account_dict["realized_net_pnl"],
+                        now_iso,
+                    ),
+                )
+
+    def load_paper_account(self, user_id: str) -> Optional[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT * FROM paper_accounts WHERE user_id = ?",
+                    (user_id,),
+                ).fetchone()
+                return dict(row) if row else None
+
+    def upsert_paper_position(self, user_id: str, pos_dict: Dict[str, Any]):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO paper_positions (
+                        position_id, user_id, symbol, side, quantity,
+                        entry_price, current_price, stop_loss_price, target_price,
+                        trailing_sl_pct, margin_used, entry_charges,
+                        source, strategy_id, opened_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(position_id) DO UPDATE SET
+                        current_price = excluded.current_price,
+                        stop_loss_price = excluded.stop_loss_price,
+                        target_price = excluded.target_price
+                    """,
+                    (
+                        pos_dict["position_id"],
+                        user_id,
+                        pos_dict["symbol"],
+                        pos_dict["side"],
+                        pos_dict["quantity"],
+                        pos_dict["entry_price"],
+                        pos_dict["current_price"],
+                        pos_dict.get("stop_loss_price"),
+                        pos_dict.get("target_price"),
+                        pos_dict.get("trailing_sl_pct"),
+                        pos_dict["margin_used"],
+                        pos_dict["entry_charges"],
+                        pos_dict.get("source", "MANUAL"),
+                        pos_dict.get("strategy_id"),
+                        pos_dict["opened_at"],
+                    ),
+                )
+
+    def delete_paper_position(self, position_id: str):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM paper_positions WHERE position_id = ?", (position_id,))
+
+    def load_paper_positions(self, user_id: str) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT position_id, symbol, side, quantity, entry_price, current_price,
+                           stop_loss_price, target_price, trailing_sl_pct, margin_used,
+                           entry_charges, source, strategy_id, opened_at
+                    FROM paper_positions
+                    WHERE user_id = ?
+                    ORDER BY opened_at ASC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                return [dict(r) for r in rows]
+
+    def insert_paper_trade(self, user_id: str, trade_dict: Dict[str, Any]):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO paper_trades (
+                        trade_id, user_id, position_id, symbol, side, quantity,
+                        entry_price, exit_price, gross_pnl, charges, net_pnl,
+                        return_pct, exit_reason, source, strategy_id, opened_at, closed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        trade_dict["trade_id"],
+                        user_id,
+                        trade_dict["position_id"],
+                        trade_dict["symbol"],
+                        trade_dict["side"],
+                        trade_dict["quantity"],
+                        trade_dict["entry_price"],
+                        trade_dict["exit_price"],
+                        trade_dict["gross_pnl"],
+                        trade_dict["charges"],
+                        trade_dict["net_pnl"],
+                        trade_dict["return_pct"],
+                        trade_dict["exit_reason"],
+                        trade_dict.get("source", "MANUAL"),
+                        trade_dict.get("strategy_id"),
+                        trade_dict["opened_at"],
+                        trade_dict["closed_at"],
+                    ),
+                )
+
+    def load_paper_trades(self, user_id: str, limit: Optional[int] = None) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                if limit is not None:
+                    rows = conn.execute(
+                        """
+                        SELECT trade_id, position_id, symbol, side, quantity, entry_price,
+                               exit_price, gross_pnl, charges, net_pnl, return_pct,
+                               exit_reason, source, strategy_id, opened_at, closed_at
+                        FROM paper_trades
+                        WHERE user_id = ?
+                        ORDER BY closed_at DESC
+                        LIMIT ?
+                        """,
+                        (user_id, limit),
+                    ).fetchall()
+                    return [dict(r) for r in reversed(rows)]
+                rows = conn.execute(
+                    """
+                    SELECT trade_id, position_id, symbol, side, quantity, entry_price,
+                           exit_price, gross_pnl, charges, net_pnl, return_pct,
+                           exit_reason, source, strategy_id, opened_at, closed_at
+                    FROM paper_trades
+                    WHERE user_id = ?
+                    ORDER BY closed_at ASC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                return [dict(r) for r in rows]
+
+    def upsert_paper_strategy(self, user_id: str, strat_dict: Dict[str, Any]):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO paper_strategies (
+                        strategy_id, user_id, name, prompt, parsed_rule_summary,
+                        symbol, timeframe_seconds, status, capital_allocation,
+                        risk_per_trade_pct, stop_loss_pct, target_pct, trailing_sl_pct,
+                        slippage_pct, auto_square_off_ist, live_trades, winning_trades,
+                        realized_net_pnl, backtest_win_rate_pct, last_signal, started_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(strategy_id) DO UPDATE SET
+                        status = excluded.status,
+                        live_trades = excluded.live_trades,
+                        winning_trades = excluded.winning_trades,
+                        realized_net_pnl = excluded.realized_net_pnl,
+                        last_signal = excluded.last_signal
+                    """,
+                    (
+                        strat_dict["strategy_id"],
+                        user_id,
+                        strat_dict["name"],
+                        strat_dict["prompt"],
+                        strat_dict["parsed_rule_summary"],
+                        strat_dict["symbol"],
+                        strat_dict["timeframe_seconds"],
+                        strat_dict["status"],
+                        strat_dict["capital_allocation"],
+                        strat_dict["risk_per_trade_pct"],
+                        strat_dict["stop_loss_pct"],
+                        strat_dict["target_pct"],
+                        strat_dict.get("trailing_sl_pct"),
+                        strat_dict["slippage_pct"],
+                        1 if strat_dict.get("auto_square_off_ist", True) else 0,
+                        strat_dict.get("live_trades", 0),
+                        strat_dict.get("winning_trades", 0),
+                        strat_dict.get("realized_net_pnl", 0.0),
+                        strat_dict.get("backtest_win_rate_pct"),
+                        strat_dict.get("last_signal"),
+                        strat_dict["started_at"],
+                    ),
+                )
+
+    def load_paper_strategies(self, user_id: str) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT strategy_id, name, prompt, parsed_rule_summary, symbol,
+                           timeframe_seconds, status, capital_allocation,
+                           risk_per_trade_pct, stop_loss_pct, target_pct, trailing_sl_pct,
+                           slippage_pct, auto_square_off_ist, live_trades, winning_trades,
+                           realized_net_pnl, backtest_win_rate_pct, last_signal, started_at
+                    FROM paper_strategies
+                    WHERE user_id = ?
+                    ORDER BY started_at DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                result = []
+                for r in rows:
+                    d = dict(r)
+                    d["auto_square_off_ist"] = bool(d["auto_square_off_ist"])
+                    result.append(d)
+                return result
+
+    def clear_paper_data(self, user_id: str):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM paper_accounts WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM paper_positions WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM paper_trades WHERE user_id = ?", (user_id,))
+                conn.execute("DELETE FROM paper_strategies WHERE user_id = ?", (user_id,))
 
 
 local_db = LocalDatabase()

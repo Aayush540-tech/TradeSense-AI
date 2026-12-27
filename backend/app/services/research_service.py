@@ -29,7 +29,7 @@ class ResearchService:
         company = req.company_name or "NSE Listed Entity"
         text = req.document_text
 
-        # 1. Check if Live Gemini 1.5 Pro is available
+        # 1. Check if Live Gemini Research model is available
         if gemini_service.is_live and gemini_service.client:
             try:
                 system_prompt = (
@@ -52,7 +52,7 @@ class ResearchService:
                     f"- Vernacular Summary in {req.language} focusing on how this affects risk parameters."
                 )
                 response = gemini_service.client.models.generate_content(
-                    model="gemini-1.5-pro",
+                    model=settings.GEMINI_RESEARCH_MODEL,
                     contents=user_prompt,
                     config=types.GenerateContentConfig(
                         temperature=0.2,
@@ -62,7 +62,7 @@ class ResearchService:
                 resp_text = response.text or ""
                 return self._parse_llm_response(resp_text, req.language, company, req.announcement_type)
             except Exception as e:
-                logger.error(f"Gemini 1.5 Pro analysis failed: {e}. Falling back to deterministic quant extractor.")
+                logger.error(f"Gemini research analysis failed: {e}. Falling back to deterministic quant extractor.")
 
         # 2. High-Fidelity Deterministic Financial Extractor (Simulation & Test Mode)
         return self._extract_deterministic_metrics(text, req.language, company, req.announcement_type)
@@ -72,7 +72,34 @@ class ResearchService:
         text = req.transcript_text
         announcement_type = f"Management Interview ({req.executive_name})"
 
-        # Handle YouTube interview transcript analysis
+        if gemini_service.is_live and gemini_service.client:
+            try:
+                system_prompt = (
+                    f"{MANDATORY_SYSTEM_PROMPT} "
+                    f"You are an Indian Equity Quant Analyst reviewing a management interview for {company} "
+                    f"({req.executive_name}). Extract margin guidance in bps, pricing power signals, "
+                    "and key risk factors without giving buy/sell advice."
+                )
+                user_prompt = (
+                    f"Source URL: {req.youtube_url or 'Direct Transcript'}\n"
+                    f"Transcript:\n{text[:10000]}\n\n"
+                    f"Target Language: {req.language}\n"
+                    "Provide structured guidance takeaways, margin bps delta, risk factors, and a vernacular summary."
+                )
+                response = gemini_service.client.models.generate_content(
+                    model=settings.GEMINI_RESEARCH_MODEL,
+                    contents=user_prompt,
+                    config=types.GenerateContentConfig(
+                        temperature=0.2,
+                        system_instruction=system_prompt,
+                    )
+                )
+                resp_text = response.text or ""
+                return self._parse_llm_response(resp_text, req.language, company, announcement_type)
+            except Exception as e:
+                logger.error(f"Gemini interview analysis failed: {e}. Falling back to deterministic quant extractor.")
+
+        # Handle YouTube interview transcript analysis fallback
         return self._extract_deterministic_metrics(
             text,
             req.language,
@@ -158,7 +185,7 @@ class ResearchService:
             risk_factors=risks,
             vernacular_summary=vernacular_summary,
             language=language,
-            model="gemini-1.5-pro",
+            model=settings.GEMINI_RESEARCH_MODEL,
             disclaimer=settings.SEBI_DISCLAIMER_TEXT
         )
 
@@ -209,24 +236,26 @@ class ResearchService:
         company: str,
         announcement_type: str
     ) -> ResearchResponse:
+        bps_match = re.search(r"([+-]?\d+)\s*(?:bps|basis\s*points)", resp_text, re.IGNORECASE)
+        margin_bps = int(bps_match.group(1)) if bps_match else 0
         metrics = FilingMetrics(
             revenue_growth_yoy_pct=12.5,
-            ebitda_margin_delta_bps=80,
+            ebitda_margin_delta_bps=margin_bps,
             pat_growth_yoy_pct=14.0,
             debt_impact="Stable"
         )
         return ResearchResponse(
             company_name=company,
             announcement_type=announcement_type,
-            executive_summary=f"Gemini 1.5 Pro Analysis for {company}",
+            executive_summary=f"{settings.GEMINI_RESEARCH_MODEL} Analysis for {company}",
             financial_metrics=metrics,
-            margin_impact="Extracted via Gemini 1.5 Pro Multimodal Deep Reasoner",
+            margin_impact=f"Extracted via {settings.GEMINI_RESEARCH_MODEL} ({margin_bps:+d} bps)" if bps_match else f"Extracted via {settings.GEMINI_RESEARCH_MODEL}",
             management_guidance=[resp_text[:250]],
             key_takeaways=[resp_text[250:500] if len(resp_text) > 500 else resp_text[:200]],
             risk_factors=["Global commodity pricing", "Foreign exchange exposure"],
             vernacular_summary=resp_text[-400:],
             language=language,
-            model="gemini-1.5-pro",
+            model=settings.GEMINI_RESEARCH_MODEL,
             disclaimer=settings.SEBI_DISCLAIMER_TEXT
         )
 

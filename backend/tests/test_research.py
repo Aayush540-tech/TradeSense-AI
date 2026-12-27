@@ -93,3 +93,45 @@ async def test_sample_filings_endpoint():
         assert len(samples) >= 3
         assert any(s["company_name"] == "Tata Motors Ltd" for s in samples)
 
+
+def _build_minimal_pdf(text: str) -> bytes:
+    """Builds a minimal valid single-page PDF containing the given ASCII text."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+        b"4 0 obj\n<< /Length " + str(len(stream)).encode("ascii") + b" >>\nstream\n" + stream + b"\nendstream\nendobj\n",
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(out)
+
+
+@pytest.mark.anyio
+async def test_pdf_upload_extraction_endpoint():
+    pdf_bytes = _build_minimal_pdf("Tata Motors Q4 results EBITDA margins expanded by +125 bps YoY")
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        files = {"file": ("q4_results.pdf", pdf_bytes, "application/pdf")}
+        data = {"company_name": "Tata Motors Ltd", "language": "en"}
+        res = await ac.post("/api/v1/research/upload", files=files, data=data)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["company_name"] == "Tata Motors Ltd"
+        assert body["financial_metrics"]["ebitda_margin_delta_bps"] == 125
+        assert "expanded" in body["margin_impact"].lower()
+        assert body["model"] != "gemini-1.5-pro"
+

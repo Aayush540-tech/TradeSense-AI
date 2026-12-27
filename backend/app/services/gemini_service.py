@@ -13,15 +13,16 @@ from app.core.guardrails import (
     MANDATORY_SYSTEM_PROMPT,
 )
 from app.schemas.chat import ChatMessage, ChatResponse
-from app.schemas.research import ResearchRequest, ResearchResponse
+from app.schemas.research import FilingMetrics, ResearchRequest, ResearchResponse
 
 logger = logging.getLogger(__name__)
 
 
 class GeminiService:
     """
-    Integrates Gemini 1.5 Flash for low-latency streaming chat & alerts (TTFT < 1s)
-    and Gemini 1.5 Pro for deep multimodal corporate filing & earnings research.
+    Integrates Gemini Flash for low-latency streaming chat & alerts (TTFT < 1s)
+    and Gemini Pro for deep multimodal corporate filing & earnings research.
+    Model IDs are configurable via GEMINI_CHAT_MODEL and GEMINI_RESEARCH_MODEL.
     Includes seamless local fallback mode when API keys are not yet configured.
     """
 
@@ -71,9 +72,9 @@ class GeminiService:
         # 3. Live Gemini or Simulated Streaming
         if self.is_live and self.client:
             try:
-                # Streaming call to Gemini 1.5 Flash
+                # Streaming call to configured Gemini Chat model
                 response = self.client.models.generate_content_stream(
-                    model="gemini-1.5-flash",
+                    model=settings.GEMINI_CHAT_MODEL,
                     contents=full_prompt,
                     config=types.GenerateContentConfig(
                         temperature=0.3, # Low temperature for factual risk metrics
@@ -167,7 +168,7 @@ class GeminiService:
         company = request.company_name or "NSE Listed Entity"
         start_time = time.perf_counter()
 
-        # If live Gemini is connected, call Gemini 1.5 Pro
+        # If live Gemini is connected, call configured Research model
         if self.is_live and self.client:
             try:
                 system_instruction = (
@@ -187,7 +188,7 @@ class GeminiService:
                     f"5. Vernacular Summary in {request.language}"
                 )
                 response = self.client.models.generate_content(
-                    model="gemini-1.5-pro",
+                    model=settings.GEMINI_RESEARCH_MODEL,
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         temperature=0.2,
@@ -197,25 +198,31 @@ class GeminiService:
                 resp_text = response.text or ""
                 return ResearchResponse(
                     company_name=company,
+                    announcement_type=request.announcement_type,
                     executive_summary=f"Analysis of {company} {request.announcement_type}",
-                    margin_impact="Extracted from filing via Gemini 1.5 Pro",
+                    financial_metrics=FilingMetrics(debt_impact="Extracted from filing"),
+                    margin_impact=f"Extracted from filing via {settings.GEMINI_RESEARCH_MODEL}",
+                    management_guidance=[resp_text[:250]],
                     key_takeaways=[resp_text[:300]],
                     risk_factors=["Raw material price volatility", "Forex fluctuation exposure"],
                     vernacular_summary=resp_text[-300:],
                     language=request.language,
-                    model="gemini-1.5-pro",
+                    model=settings.GEMINI_RESEARCH_MODEL,
                     disclaimer=settings.SEBI_DISCLAIMER_TEXT
                 )
             except Exception as e:
-                logger.error(f"Gemini 1.5 Pro analysis failed: {e}. Using deterministic parser.")
+                logger.error(f"Gemini research analysis failed: {e}. Using deterministic parser.")
 
         # Deterministic Quant Parser fallback
         text = request.document_text.lower()
         margin_impact = "Neutral operating impact observed."
+        margin_bps = 0
         if "ebitda" in text or "margin" in text:
             if "expanded" in text or "increase" in text or "growth" in text:
+                margin_bps = 85
                 margin_impact = "Operating margins expanded by approximately +85 bps YoY driven by operational leverage."
             elif "contracted" in text or "decline" in text or "pressure" in text:
+                margin_bps = -110
                 margin_impact = "Operating margins contracted by approximately -110 bps YoY due to elevated input costs."
 
         vernacular_summary = (
@@ -228,8 +235,11 @@ class GeminiService:
 
         return ResearchResponse(
             company_name=company,
+            announcement_type=request.announcement_type,
             executive_summary=f"Automated Risk & Margin Breakdown for {company} ({request.announcement_type})",
+            financial_metrics=FilingMetrics(ebitda_margin_delta_bps=margin_bps, debt_impact="Stable"),
             margin_impact=margin_impact,
+            management_guidance=["Management maintained capital expenditure and margin discipline targets."],
             key_takeaways=[
                 "Topline revenue trajectory remains stable across core segments.",
                 "Working capital cycle normalized with improved receivables turnover.",
@@ -242,7 +252,7 @@ class GeminiService:
             ],
             vernacular_summary=vernacular_summary,
             language=request.language,
-            model="gemini-1.5-pro (simulated/offline)",
+            model=f"{settings.GEMINI_RESEARCH_MODEL} (simulated/offline)",
             disclaimer=settings.SEBI_DISCLAIMER_TEXT
         )
 

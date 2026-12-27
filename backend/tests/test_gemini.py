@@ -51,6 +51,7 @@ async def test_chat_query_endpoint_analytical():
         assert "Put-Call Ratio" in data["reply"]
         assert "disclaimer" in data
         assert data["latency_ms"] >= 0
+        assert data["model"] != "gemini-1.5-flash"
 
 
 @pytest.mark.anyio

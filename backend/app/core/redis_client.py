@@ -20,15 +20,20 @@ class RedisManager:
         self._memory_cache: dict[str, tuple[str, Optional[float]]] = {}
         self.is_connected: bool = False
 
+    @staticmethod
+    def _build_redis_url() -> str:
+        scheme = "rediss" if settings.REDIS_SSL else "redis"
+        return f"{scheme}://{settings.REDIS_HOST}:{settings.REDIS_PORT}"
+
     async def connect(self):
         try:
-            url = f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}"
+            url = self._build_redis_url()
+            timeout_sec = settings.REDIS_TIMEOUT_MS / 1000.0
             self.redis = aioredis.from_url(
                 url,
                 password=settings.REDIS_PASSWORD or None,
-                ssl=settings.REDIS_SSL,
-                socket_timeout=settings.REDIS_TIMEOUT_MS / 1000.0,
-                socket_connect_timeout=settings.REDIS_TIMEOUT_MS / 1000.0,
+                socket_timeout=timeout_sec,
+                socket_connect_timeout=max(timeout_sec, 0.2),
                 decode_responses=True,
             )
             # Test ping
@@ -36,9 +41,16 @@ class RedisManager:
             await self.redis.ping()
             latency = (time.perf_counter() - start) * 1000
             self.is_connected = True
-            logger.info(f"Connected to Redis at {settings.REDIS_HOST}:{settings.REDIS_PORT} (Ping: {latency:.2f}ms)")
+            logger.info(
+                f"Connected to Redis at {url} (Ping: {latency:.2f}ms)"
+            )
         except Exception as e:
             self.is_connected = False
+            if self.redis:
+                try:
+                    await self.redis.aclose()
+                except Exception:
+                    pass
             self.redis = None
             logger.warning(
                 f"Redis unavailable at {settings.REDIS_HOST}:{settings.REDIS_PORT} ({e}). "
@@ -47,7 +59,11 @@ class RedisManager:
 
     async def disconnect(self):
         if self.redis:
-            await self.redis.close()
+            if hasattr(self.redis, "aclose"):
+                await self.redis.aclose()
+            else:
+                await self.redis.close()
+            self.redis = None
             self.is_connected = False
             logger.info("Redis connection closed.")
 

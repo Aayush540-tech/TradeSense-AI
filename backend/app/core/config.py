@@ -1,10 +1,14 @@
+import os
 from typing import Optional, Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_BACKEND_ENV_PATH = os.path.join(_BACKEND_DIR, ".env")
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(_BACKEND_ENV_PATH, ".env"),
         env_file_encoding="utf-8",
         extra="ignore"
     )
@@ -23,10 +27,12 @@ class Settings(BaseSettings):
     REDIS_SSL: bool = False
     REDIS_TIMEOUT_MS: int = 50
 
-    # Google Cloud & Vertex AI
+    # Google Cloud & Gemini AI
     GCP_PROJECT_ID: Optional[str] = None
     GCP_REGION: str = "asia-south1"
     GEMINI_API_KEY: Optional[str] = None
+    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
+    GEMINI_RESEARCH_MODEL: str = "gemini-2.5-pro"
     GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = None
 
     # Broker Integration

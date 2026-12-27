@@ -91,6 +91,6 @@ async def query_chat_endpoint(request: ChatRequest):
         language=request.language,
         is_refused=is_refused,
         latency_ms=round(latency_ms, 2),
-        model="gemini-1.5-flash"
+        model=settings.GEMINI_CHAT_MODEL
     )
 

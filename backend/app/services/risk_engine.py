@@ -16,6 +16,7 @@ from app.schemas.risk import (
 )
 from app.schemas.market import StreamMessage
 from app.services.market_feed import market_feed
+from app.services.notification_service import notification_service
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +255,11 @@ class DisciplineRiskEngine:
             is_delayed=False
         )
         await market_feed.broadcast(msg)
+        await notification_service.notify(
+            title=f"TradeSense Risk Alert: {alert.alert_type}",
+            message=alert.ai_calm_nudge_en,
+            subtitle=f"{alert.severity} · {alert.cooldown_recommended_minutes}m Cooldown",
+        )
 
     def get_scorecard(self, user_id: str = "trader_default") -> DisciplineScorecard:
         """

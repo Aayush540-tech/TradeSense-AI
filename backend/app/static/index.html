@@ -206,11 +206,14 @@
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="ws-indicator"></span>
             <span class="font-mono text-slate-300" id="ws-label">Live WS</span>
           </div>
-          <div class="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#080F26]/70 border border-white/5 font-mono">
+          <button type="button" id="btn-open-broker-modal" onclick="openBrokerModal()"
+            class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#080F26]/70 hover:bg-[#0B72E7]/20 border border-white/10 hover:border-[#0B72E7]/40 font-mono transition-all cursor-pointer"
+            title="Configure Upstox Live Feed & Personal Alerts">
+            <span>🔌</span>
             <span class="text-[#3395FF] uppercase font-semibold" id="stream-broker-badge">MOCK</span>
-            <span class="text-slate-600">•</span>
-            <span class="text-emerald-400" id="stream-latency-badge">&lt;1ms cache</span>
-          </div>
+            <span class="text-slate-600 hidden sm:inline">•</span>
+            <span class="text-emerald-400 hidden sm:inline" id="stream-latency-badge">&lt;1ms cache</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1759,6 +1762,99 @@
     </div>
   </main>
 
+  <!-- BROKER FEED (UPSTOX) & PERSONAL ALERTS MODAL — Phase P4 -->
+  <div id="broker-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="razor-card razor-card-glow rounded-2xl w-full max-w-xl p-6 space-y-5 relative max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center space-x-2">
+            <span>🔌</span><span>Upstox Live NSE Feed &amp; Personal Alerts</span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">₹0/month live quotes, Option Chain (PCR/IV), intraday EMA warmup &amp; real order sync</p>
+        </div>
+        <button type="button" onclick="closeBrokerModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">✕</button>
+      </div>
+
+      <!-- Active Feed Switcher -->
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-400">Active Market Data Source:</span>
+          <span id="broker-modal-active" class="px-2.5 py-0.5 rounded-full font-mono font-bold bg-blue-500/15 text-[#3395FF] border border-blue-500/30">MOCK SIMULATOR</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <button type="button" id="btn-feed-mock" onclick="switchBrokerFeed('mock')"
+            class="py-2 px-3 rounded-xl font-semibold border border-[#0B72E7]/40 bg-[#0B72E7]/15 text-[#3395FF] hover:bg-[#0B72E7]/25 transition">
+            🧪 Mock Simulator (24/7)
+          </button>
+          <button type="button" id="btn-feed-upstox" onclick="switchBrokerFeed('upstox')"
+            class="py-2 px-3 rounded-xl font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition">
+            🟢 Upstox Live NSE
+          </button>
+        </div>
+      </div>
+
+      <!-- Upstox Connection & OAuth -->
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white">Upstox API v2 Account</div>
+            <div id="broker-modal-account" class="text-[11px] text-slate-400 mt-0.5">Not connected • Add UPSTOX_API_KEY &amp; SECRET in backend/.env or paste a token</div>
+          </div>
+          <button type="button" id="btn-upstox-oauth" onclick="startUpstoxOAuth()"
+            class="px-3.5 py-2 rounded-xl font-semibold text-white transition"
+            style="background:linear-gradient(135deg,#0B72E7,#00D2D3);">
+            🔑 Connect Upstox (OAuth)
+          </button>
+        </div>
+
+        <!-- Optional Manual Access Token Paste -->
+        <div class="flex gap-2 pt-2 border-t border-white/5">
+          <input type="password" id="upstox-token-input" placeholder="Or paste daily Upstox Access Token directly..."
+            class="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+          <button type="button" id="btn-save-upstox-token" onclick="saveUpstoxManualToken()"
+            class="px-3 py-1.5 rounded-lg font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 transition">
+            Save Token
+          </button>
+        </div>
+
+        <!-- Read-Only Real Order Sync & Disconnect -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
+          <button type="button" id="btn-sync-upstox-orders" onclick="syncUpstoxRealOrders()"
+            class="px-3 py-1.5 rounded-lg font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 text-[#00D2D3] border border-cyan-500/25 transition">
+            🔄 Sync Today's Real Upstox Orders → Risk Guardian
+          </button>
+          <button type="button" id="btn-disconnect-upstox" onclick="disconnectUpstox()"
+            class="px-3 py-1.5 rounded-lg font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition">
+            Disconnect
+          </button>
+        </div>
+      </div>
+
+      <!-- Personal Notifications -->
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-white">🔔 Personal Tilt &amp; Paper-Fill Notifications</div>
+          <button type="button" id="btn-test-notify" onclick="sendTestNotification()"
+            class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-[#3395FF] border border-white/10 transition">
+            Send Test Ping
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-slate-300">
+          <label class="inline-flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="chk-macos-notify" onchange="updateNotificationPrefs()" class="rounded bg-black/50 border-white/20">
+            <span>macOS Desktop Banners</span>
+          </label>
+          <label class="inline-flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="chk-telegram-notify" onchange="updateNotificationPrefs()" class="rounded bg-black/50 border-white/20">
+            <span id="lbl-telegram-notify">Telegram Bot (configure in .env)</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="broker-modal-status" class="text-xs font-mono text-slate-400 min-h-[18px]"></div>
+    </div>
+  </div>
+
   <!-- STATUTORY SEBI DISCLAIMER FOOTER — Phase D refined -->
   <footer class="border-t border-white/10 bg-[#01031E]/95 backdrop-blur-md py-6 text-center text-xs text-slate-400 px-4 mt-8">
     <div class="max-w-5xl mx-auto space-y-1.5">
@@ -3083,6 +3179,179 @@
       } catch (e) {}
     }
 
+    // ==================== UPSTOX BROKER & PERSONAL ALERTS (Phase P4) ====================
+    function openBrokerModal() {
+      document.getElementById('broker-modal').classList.remove('hidden');
+      refreshBrokerModal();
+    }
+
+    function closeBrokerModal() {
+      document.getElementById('broker-modal').classList.add('hidden');
+    }
+
+    async function refreshBrokerModal() {
+      try {
+        const res = await fetch('/api/v1/broker/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        const activeEl = document.getElementById('broker-modal-active');
+        if (activeEl) {
+          const fallbackNote = data.using_fallback_mock ? ' (SIM FALLBACK)' : '';
+          activeEl.textContent = `${String(data.active_provider || 'mock').toUpperCase()}${fallbackNote}`;
+          activeEl.className = data.active_provider === 'upstox' && !data.using_fallback_mock
+            ? 'px-2.5 py-0.5 rounded-full font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'px-2.5 py-0.5 rounded-full font-mono font-bold bg-blue-500/15 text-[#3395FF] border border-blue-500/30';
+        }
+        const acctEl = document.getElementById('broker-modal-account');
+        if (acctEl && data.upstox) {
+          if (data.upstox.is_authenticated) {
+            acctEl.textContent = `✅ Connected as ${data.upstox.user_name || 'Upstox Trader'}${data.upstox.user_email ? ' (' + data.upstox.user_email + ')' : ''}`;
+            acctEl.className = 'text-[11px] text-emerald-400 mt-0.5';
+          } else if (data.upstox.api_key_configured) {
+            acctEl.textContent = 'API key detected in backend/.env — click "Connect Upstox (OAuth)" to start daily session.';
+            acctEl.className = 'text-[11px] text-amber-300 mt-0.5';
+          } else {
+            acctEl.textContent = 'Not connected • Add UPSTOX_API_KEY & UPSTOX_API_SECRET in backend/.env or paste an access token below.';
+            acctEl.className = 'text-[11px] text-slate-400 mt-0.5';
+          }
+        }
+        if (data.notifications) {
+          const macChk = document.getElementById('chk-macos-notify');
+          const tgChk = document.getElementById('chk-telegram-notify');
+          const tgLbl = document.getElementById('lbl-telegram-notify');
+          if (macChk) macChk.checked = Boolean(data.notifications.macos_enabled);
+          if (tgChk) {
+            tgChk.checked = Boolean(data.notifications.telegram_enabled);
+            tgChk.disabled = !data.notifications.telegram_configured;
+          }
+          if (tgLbl) {
+            tgLbl.textContent = data.notifications.telegram_configured
+              ? 'Telegram Bot (Ready)'
+              : 'Telegram Bot (add TELEGRAM_BOT_TOKEN & CHAT_ID in .env)';
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function startUpstoxOAuth() {
+      const statusEl = document.getElementById('broker-modal-status');
+      statusEl.textContent = 'Fetching Upstox OAuth login URL...';
+      try {
+        const res = await fetch('/api/v1/broker/upstox/login-url');
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `⚠️ ${data.detail || 'Upstox API key not configured'}`;
+          statusEl.className = 'text-xs font-mono text-amber-300 min-h-[18px]';
+          return;
+        }
+        window.location.href = data.login_url;
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+        statusEl.className = 'text-xs font-mono text-rose-400 min-h-[18px]';
+      }
+    }
+
+    async function saveUpstoxManualToken() {
+      const token = (document.getElementById('upstox-token-input').value || '').trim();
+      const statusEl = document.getElementById('broker-modal-status');
+      if (!token) {
+        statusEl.textContent = 'Please paste a valid Upstox access token.';
+        statusEl.className = 'text-xs font-mono text-amber-300 min-h-[18px]';
+        return;
+      }
+      statusEl.textContent = 'Saving token and switching to Upstox live feed...';
+      try {
+        const res = await fetch('/api/v1/broker/upstox/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_token: token, switch_to_live: true })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `❌ ${data.detail || 'Failed to save token'}`;
+          statusEl.className = 'text-xs font-mono text-rose-400 min-h-[18px]';
+          return;
+        }
+        document.getElementById('upstox-token-input').value = '';
+        statusEl.textContent = '✅ Upstox token saved locally! Active feed switched to UPSTOX.';
+        statusEl.className = 'text-xs font-mono text-emerald-400 min-h-[18px]';
+        await refreshBrokerModal();
+        await refreshStreamStatus();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+      }
+    }
+
+    async function switchBrokerFeed(provider) {
+      const statusEl = document.getElementById('broker-modal-status');
+      statusEl.textContent = `Switching feed to ${provider.toUpperCase()}...`;
+      try {
+        const res = await fetch('/api/v1/broker/switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `⚠️ ${data.detail || 'Switch failed'}`;
+          statusEl.className = 'text-xs font-mono text-amber-300 min-h-[18px]';
+          return;
+        }
+        statusEl.textContent = `✅ Switched live feed to ${data.active_provider.toUpperCase()}.`;
+        statusEl.className = 'text-xs font-mono text-emerald-400 min-h-[18px]';
+        await refreshBrokerModal();
+        await refreshStreamStatus();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+      }
+    }
+
+    async function syncUpstoxRealOrders() {
+      const statusEl = document.getElementById('broker-modal-status');
+      statusEl.textContent = 'Syncing completed real Upstox orders into Risk Guardian...';
+      try {
+        const res = await fetch('/api/v1/broker/upstox/sync-orders', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `⚠️ ${data.detail || 'Order sync failed'}`;
+          statusEl.className = 'text-xs font-mono text-amber-300 min-h-[18px]';
+          return;
+        }
+        statusEl.textContent = `✅ Imported ${data.new_orders_imported} new real orders into Risk Guardian.`;
+        statusEl.className = 'text-xs font-mono text-emerald-400 min-h-[18px]';
+        await refreshScorecard();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+      }
+    }
+
+    async function disconnectUpstox() {
+      const statusEl = document.getElementById('broker-modal-status');
+      await fetch('/api/v1/broker/upstox/disconnect', { method: 'POST' });
+      statusEl.textContent = 'Disconnected Upstox and switched back to Mock Simulator.';
+      statusEl.className = 'text-xs font-mono text-slate-300 min-h-[18px]';
+      await refreshBrokerModal();
+      await refreshStreamStatus();
+    }
+
+    async function updateNotificationPrefs() {
+      const macos = document.getElementById('chk-macos-notify').checked;
+      const telegram = document.getElementById('chk-telegram-notify').checked;
+      await fetch('/api/v1/broker/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ macos_enabled: macos, telegram_enabled: telegram })
+      });
+    }
+
+    async function sendTestNotification() {
+      const statusEl = document.getElementById('broker-modal-status');
+      const res = await fetch('/api/v1/broker/notifications/test', { method: 'POST' });
+      const data = await res.json();
+      statusEl.textContent = `Test ping dispatched (macOS: ${data.channels.macos ? 'sent' : 'off'}, Telegram: ${data.channels.telegram ? 'sent' : 'off'}).`;
+      statusEl.className = 'text-xs font-mono text-cyan-300 min-h-[18px]';
+    }
+
     // Startup Initialization
     window.addEventListener('DOMContentLoaded', () => {
       connectWebSocket();
@@ -3091,6 +3360,19 @@
       refreshPaperPortfolio();
       setInterval(refreshScorecard, 10000);
       setInterval(refreshStreamStatus, 10000);
+
+      // Handle Upstox OAuth redirect feedback
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('upstox')) {
+        openBrokerModal();
+        const st = document.getElementById('broker-modal-status');
+        if (st) {
+          st.textContent = params.get('upstox') === 'connected'
+            ? '✅ Upstox OAuth login succeeded! Live NSE market feed is now active.'
+            : '⚠️ Upstox OAuth login did not complete. Check UPSTOX_API_KEY / REDIRECT_URI in backend/.env.';
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
     });
   </script>
 </body>

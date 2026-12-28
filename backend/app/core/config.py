@@ -44,10 +44,16 @@ class Settings(BaseSettings):
     DHAN_ACCESS_TOKEN: Optional[str] = None
     UPSTOX_API_KEY: Optional[str] = None
     UPSTOX_API_SECRET: Optional[str] = None
-    UPSTOX_REDIRECT_URI: Optional[str] = None
+    UPSTOX_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/upstox/callback"
+    UPSTOX_ACCESS_TOKEN: Optional[str] = None
     ZERODHA_API_KEY: Optional[str] = None
     ZERODHA_API_SECRET: Optional[str] = None
     ZERODHA_ACCESS_TOKEN: Optional[str] = None
+
+    # Personal Workstation Notifications (macOS & optional Telegram Bot)
+    ENABLE_MACOS_NOTIFICATIONS: bool = False
+    TELEGRAM_BOT_TOKEN: Optional[str] = None
+    TELEGRAM_CHAT_ID: Optional[str] = None
 
     # SEBI Compliance Prompt Guardrail
     SEBI_DISCLAIMER_TEXT: str = (

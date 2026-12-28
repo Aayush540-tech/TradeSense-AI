@@ -45,6 +45,12 @@ async def test_root_serves_html_dashboard():
         assert "paper-order-form" in content
         assert "paper-positions-body" in content
         assert "paper-trades-body" in content
+        # Phase P4 Upstox Broker & Notifications UI checks
+        assert "btn-open-broker-modal" in content
+        assert "broker-modal" in content
+        assert "btn-upstox-oauth" in content
+        assert "btn-feed-upstox" in content
+        assert "chk-macos-notify" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

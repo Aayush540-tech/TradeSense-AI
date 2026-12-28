@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from app.core.config import settings
 from app.core.redis_client import redis_client
 from app.schemas.market import TickData, OptionChainSummary, MarketFeedStatus, StreamMessage
+from app.services.upstox_service import upstox_client
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +160,67 @@ class MockBrokerAdapter(BrokerAdapter):
         )
 
 
+class UpstoxBrokerAdapter(BrokerAdapter):
+    """
+    Live NSE/BSE Market Data & Option Chain Adapter powered by Upstox API v2 (₹0/month).
+    Streams live index quotes & real Option Chain OI/PCR/IV, gracefully falling back to
+    the simulator whenever Upstox is unauthenticated, rate-limited, or markets are closed.
+    """
+
+    def __init__(self):
+        self.running = False
+        self.fallback_mock = MockBrokerAdapter()
+        self.using_fallback: bool = False
+        self.last_error: Optional[str] = None
+
+    async def connect(self):
+        self.running = True
+        await self.fallback_mock.connect()
+        logger.info("Upstox API v2 Live Broker Adapter connected.")
+
+    async def disconnect(self):
+        self.running = False
+        await self.fallback_mock.disconnect()
+        logger.info("Upstox API v2 Live Broker Adapter stopped.")
+
+    async def stream_ticks(self) -> AsyncGenerator[TickData, None]:
+        mock_gen = self.fallback_mock.stream_ticks()
+        while self.running:
+            if upstox_client.is_authenticated:
+                try:
+                    ticks = await upstox_client.fetch_live_quotes()
+                    if ticks:
+                        self.using_fallback = False
+                        self.last_error = None
+                        for tick in ticks:
+                            yield tick
+                        await asyncio.sleep(1.0)
+                        continue
+                except Exception as exc:
+                    self.using_fallback = True
+                    self.last_error = str(exc)
+                    logger.warning(f"Upstox live quote poll fallback ({exc}); serving simulated tick.")
+            else:
+                self.using_fallback = True
+                self.last_error = "Upstox access token not connected."
+
+            # Graceful fallback so UI and Paper Trading keep ticking smoothly after-hours
+            try:
+                tick = await mock_gen.__anext__()
+                yield tick
+            except StopAsyncIteration:
+                await asyncio.sleep(0.5)
+
+    async def get_option_chain(self, underlying: str = "NIFTY 50") -> OptionChainSummary:
+        if upstox_client.is_authenticated:
+            try:
+                return await upstox_client.fetch_option_chain(underlying)
+            except Exception as exc:
+                self.last_error = str(exc)
+                logger.warning(f"Upstox option chain fallback for {underlying}: {exc}")
+        return await self.fallback_mock.get_option_chain(underlying)
+
+
 class DhanAdapter(BrokerAdapter):
     """Adapter for Dhan HQ Live Market Feed (Ready for API Key activation)."""
     def __init__(self, client_id: str, access_token: str):
@@ -192,6 +254,7 @@ class MarketFeedManager:
     """
 
     def __init__(self):
+        self.active_provider: str = "mock"
         self.adapter: BrokerAdapter = self._select_adapter()
         self.is_running = False
         self._subscribers: Set[asyncio.Queue] = set()
@@ -202,13 +265,37 @@ class MarketFeedManager:
         self.last_rate_calc = time.time()
         self.ticks_per_second: float = 0.0
 
-    def _select_adapter(self) -> BrokerAdapter:
-        provider = settings.BROKER_PROVIDER.lower()
+    def _select_adapter(self, provider_override: Optional[str] = None) -> BrokerAdapter:
+        provider = (provider_override or settings.BROKER_PROVIDER).lower()
+        if provider == "upstox":
+            self.active_provider = "upstox"
+            logger.info("Configuring Upstox API v2 Live Broker Feed")
+            return UpstoxBrokerAdapter()
         if provider == "dhan" and settings.DHAN_CLIENT_ID and settings.DHAN_ACCESS_TOKEN:
+            self.active_provider = "dhan"
             logger.info("Configuring Dhan HQ Broker Feed")
             return DhanAdapter(settings.DHAN_CLIENT_ID, settings.DHAN_ACCESS_TOKEN)
+        self.active_provider = "mock"
         logger.info("Using High-Fidelity Mock Market Data Provider")
         return MockBrokerAdapter()
+
+    async def switch_provider(self, provider: str) -> str:
+        """Hot-swaps the active market feed provider (mock <-> upstox) without restarting the server."""
+        target = provider.lower()
+        if target not in ("mock", "upstox", "dhan"):
+            raise ValueError(f"Unsupported broker provider: {provider}")
+        if target == "upstox" and not upstox_client.is_authenticated:
+            raise ValueError("Upstox is not connected yet. Sign in via Upstox OAuth or paste an access token first.")
+
+        was_running = self.is_running
+        if was_running:
+            await self.stop()
+
+        self.data_delayed = False
+        self.adapter = self._select_adapter(target)
+        if was_running:
+            await self.start()
+        return self.active_provider
 
     async def start(self):
         if self.is_running:
@@ -316,10 +403,11 @@ class MarketFeedManager:
 
     async def get_status(self) -> MarketFeedStatus:
         cache_latency = await redis_client.get_latency_ms()
+        is_fallback = isinstance(self.adapter, UpstoxBrokerAdapter) and self.adapter.using_fallback
         return MarketFeedStatus(
-            broker_provider=settings.BROKER_PROVIDER,
+            broker_provider=self.active_provider,
             is_connected=self.is_running,
-            data_delayed=self.data_delayed,
+            data_delayed=self.data_delayed or is_fallback,
             cache_latency_ms=cache_latency,
             ticks_per_second=self.ticks_per_second,
             timestamp=datetime.now(timezone.utc).isoformat(),

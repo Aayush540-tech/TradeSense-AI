@@ -25,7 +25,9 @@ from app.schemas.paper import (
 from app.schemas.risk import TradeOrder
 from app.services.backtest_service import backtest_engine
 from app.services.market_feed import market_feed
+from app.services.notification_service import notification_service
 from app.services.risk_engine import risk_engine
+from app.services.upstox_service import upstox_client
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +137,25 @@ class LiveCandleAggregator:
 
     def get_indicators(self, symbol: str, timeframe_seconds: int) -> Dict[str, float]:
         return dict(self._latest_indicators.get((symbol, timeframe_seconds), {}))
+
+    def seed_historical_candles(self, symbol: str, timeframe_seconds: int, candles: List[dict]) -> int:
+        """Seeds rolling candle history from real Upstox intraday candles for exact live EMA/RSI."""
+        if not candles:
+            return 0
+        key = (symbol, timeframe_seconds)
+        bars: Deque[dict] = deque(maxlen=self.max_bars)
+        for idx, c in enumerate(candles[-self.max_bars:]):
+            bars.append({
+                "bucket": idx,
+                "open": float(c["open"]),
+                "high": float(c["high"]),
+                "low": float(c["low"]),
+                "close": float(c["close"]),
+            })
+        self._bars[key] = bars
+        self._current_bar.pop(key, None)
+        self._recompute_indicators(key)
+        return len(bars)
 
     def _recompute_indicators(self, key: Tuple[str, int]) -> Dict[str, float]:
         closes = [b["close"] for b in self._bars[key]]
@@ -542,6 +563,11 @@ class PaperTradingEngine:
                     strat.realized_net_pnl = round(strat.realized_net_pnl + net_pnl, 2)
                     strat.last_signal = f"EXIT ({exit_reason}) @ ₹{fill_exit:.2f} | Net ₹{net_pnl:+.2f}"
                     local_db.upsert_paper_strategy(user_id, strat.model_dump())
+                    await notification_service.notify(
+                        title=f"Paper Bot Exit: {strat.symbol}",
+                        message=f"{strat.name} closed ({exit_reason}) @ ₹{fill_exit:.2f} | Net ₹{net_pnl:+.2f}",
+                        subtitle="Live Paper Trading",
+                    )
                     break
 
         # Feed closed manual paper trade into Behavioral Risk Guardian for discipline training
@@ -568,7 +594,15 @@ class PaperTradingEngine:
         self._ensure_loaded(user_id)
         rules = backtest_engine.parse_natural_language_strategy(req.prompt)
         ref_price = self._get_reference_price(req.symbol)
-        # Seed initial indicators for this (symbol, timeframe)
+        # If Upstox live feed is connected, warm up EMA/RSI from real intraday NSE candles
+        if upstox_client.is_authenticated and market_feed.active_provider == "upstox":
+            try:
+                hist = await upstox_client.fetch_intraday_candles(req.symbol, interval="1minute")
+                if hist:
+                    self.candle_agg.seed_historical_candles(req.symbol, req.timeframe_seconds, hist)
+            except Exception as exc:
+                logger.debug(f"Upstox candle warmup skipped for {req.symbol}: {exc}")
+        # Seed / refresh current indicators for this (symbol, timeframe)
         self.candle_agg.update(req.symbol, req.timeframe_seconds, ref_price)
         indicators = self.candle_agg.get_indicators(req.symbol, req.timeframe_seconds)
 
@@ -781,6 +815,11 @@ class PaperTradingEngine:
                             )
                             strat.last_signal = f"ENTRY BUY {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})"
                             local_db.upsert_paper_strategy(user_id, strat.model_dump())
+                            await notification_service.notify(
+                                title=f"Paper Bot Entry: {strat.symbol}",
+                                message=f"{strat.name} BUY {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})",
+                                subtitle="Live Paper Trading",
+                            )
                             await self._broadcast_update(user_id, force=True)
                         except ValueError as exc:
                             strat.last_signal = f"Signal skipped ({exc})"

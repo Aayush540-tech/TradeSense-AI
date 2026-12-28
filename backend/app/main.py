@@ -11,7 +11,7 @@ from app.core.database import local_db
 from app.core.redis_client import redis_client
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
-from app.routers import stream, chat, research, risk, backtest, paper
+from app.routers import stream, chat, research, risk, backtest, paper, broker
 
 logging.basicConfig(
     level=logging.INFO,
@@ -59,6 +59,7 @@ app.include_router(research.router)
 app.include_router(risk.router)
 app.include_router(backtest.router)
 app.include_router(paper.router)
+app.include_router(broker.router)
 
 # Mount Static UI Directory
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")

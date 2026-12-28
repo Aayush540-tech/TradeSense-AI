@@ -174,6 +174,14 @@ class LocalDatabase:
                     );
                     CREATE INDEX IF NOT EXISTS idx_paper_strategies_user
                         ON paper_strategies (user_id);
+
+                    CREATE TABLE IF NOT EXISTS broker_tokens (
+                        provider TEXT PRIMARY KEY,
+                        access_token TEXT NOT NULL,
+                        user_name TEXT,
+                        user_email TEXT,
+                        updated_at TEXT NOT NULL
+                    );
                     """
                 )
             self._initialized = True
@@ -639,6 +647,48 @@ class LocalDatabase:
                 conn.execute("DELETE FROM paper_positions WHERE user_id = ?", (user_id,))
                 conn.execute("DELETE FROM paper_trades WHERE user_id = ?", (user_id,))
                 conn.execute("DELETE FROM paper_strategies WHERE user_id = ?", (user_id,))
+
+    # ---------------- Broker OAuth Token Persistence ----------------
+
+    def save_broker_token(
+        self,
+        provider: str,
+        access_token: str,
+        user_name: Optional[str] = None,
+        user_email: Optional[str] = None,
+    ):
+        self._ensure_init()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO broker_tokens (provider, access_token, user_name, user_email, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(provider) DO UPDATE SET
+                        access_token = excluded.access_token,
+                        user_name = excluded.user_name,
+                        user_email = excluded.user_email,
+                        updated_at = excluded.updated_at
+                    """,
+                    (provider.lower(), access_token, user_name, user_email, now_iso),
+                )
+
+    def load_broker_token(self, provider: str) -> Optional[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT provider, access_token, user_name, user_email, updated_at FROM broker_tokens WHERE provider = ?",
+                    (provider.lower(),),
+                ).fetchone()
+                return dict(row) if row else None
+
+    def delete_broker_token(self, provider: str):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM broker_tokens WHERE provider = ?", (provider.lower(),))
 
 
 local_db = LocalDatabase()

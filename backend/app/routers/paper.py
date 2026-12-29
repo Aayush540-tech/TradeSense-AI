@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 
+from app.schemas.options import OptionsPayoffRequest, PaperOptionDeployResult
 from app.schemas.paper import (
     PaperOrderRequest,
     PaperOrderResult,
@@ -12,6 +13,7 @@ from app.schemas.paper import (
     PaperStrategyState,
     PaperTradeRecord,
 )
+from app.services.options_service import options_service
 from app.services.paper_trading_service import paper_engine
 
 logger = logging.getLogger(__name__)
@@ -117,6 +119,29 @@ async def stop_paper_strategy(
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/options/deploy", response_model=PaperOptionDeployResult)
+async def deploy_options_strategy_to_paper(
+    request: OptionsPayoffRequest,
+    user_id: str = Query("trader_default", description="Trader ID")
+):
+    """
+    Resolves a multi-leg F&O strategy (Short Straddle, Iron Condor, Spread, or custom legs)
+    at current option chain premiums and opens every leg inside your virtual Paper Trading portfolio.
+    """
+    payoff = await options_service.compute_payoff(request)
+    try:
+        res = await paper_engine.deploy_options_legs(
+            strategy_name=payoff.strategy_name,
+            underlying=payoff.underlying,
+            legs=payoff.legs,
+            net_credit_debit=payoff.net_credit_debit,
+            user_id=user_id,
+        )
+        return PaperOptionDeployResult(**res)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/reset", response_model=PaperPortfolioSummary)

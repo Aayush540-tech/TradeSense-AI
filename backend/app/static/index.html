@@ -6,8 +6,10 @@
   <title>TradeSense AI — Risk Intelligence & Co-Pilot</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Chart.js for Backtest Equity Curve -->
+  <!-- Chart.js for Backtest Equity & Options Payoff Curves -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- TradingView Lightweight Charts for Live Candlesticks & EMA/VWAP Overlays -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -158,6 +160,9 @@
         </a>
         <a href="#cockpit" onclick="switchTab('paper')" class="hover:text-white transition flex items-center space-x-1.5">
           <span>🧪 Paper Trading</span>
+        </a>
+        <a href="#cockpit" onclick="switchTab('options')" class="hover:text-white transition flex items-center space-x-1.5">
+          <span>⛓️ Option Chain</span>
         </a>
         <a href="#cockpit" onclick="switchTab('research')" class="hover:text-white transition flex items-center space-x-1.5">
           <span>📑 Vernacular Research</span>
@@ -828,6 +833,11 @@
         class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
         <span>🧪</span><span class="hidden sm:inline">Paper Trading</span><span class="sm:hidden">Paper</span>
         <span class="ml-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-[#00D2D3] hidden md:inline-flex">LIVE SIM</span>
+      </button>
+      <button onclick="switchTab('options')" id="tab-btn-options"
+        class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
+        <span>⛓️</span><span class="hidden sm:inline">Option Chain &amp; Payoff</span><span class="sm:hidden">Options</span>
+        <span class="ml-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 hidden md:inline-flex">F&amp;O</span>
       </button>
       <button onclick="switchTab('research')" id="tab-btn-research"
         class="tab-btn-inactive flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200">
@@ -1577,6 +1587,38 @@
         </div>
       </div>
 
+      <!-- Live Candlestick Chart with EMA 20/50, VWAP & Paper SL/Target Lines — Phase P6 -->
+      <div id="paper-chart-card" class="razor-card razor-card-glow rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+              <span>🕯️</span><span>Live Candlestick Chart &amp; Paper Trade Overlays</span>
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Real-time OHLC bars · <span class="text-[#3395FF]">EMA 20</span> · <span class="text-amber-400">EMA 50</span> · <span class="text-[#00D2D3]">VWAP</span> · Active Paper Entry / SL / Target lines</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <select id="chart-symbol-select" onchange="loadLiveCandleChart()"
+              class="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              <option value="NIFTY 50">NIFTY 50</option>
+              <option value="BANKNIFTY">BANKNIFTY</option>
+              <option value="FINNIFTY">FINNIFTY</option>
+              <option value="SENSEX">SENSEX</option>
+            </select>
+            <select id="chart-tf-select" onchange="loadLiveCandleChart()"
+              class="bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              <option value="10">10s</option>
+              <option value="60" selected>1m</option>
+              <option value="300">5m</option>
+            </select>
+            <button type="button" onclick="loadLiveCandleChart()"
+              class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/10 transition">
+              ↻ Sync
+            </button>
+          </div>
+        </div>
+        <div id="liveCandleChart" class="w-full h-72 rounded-xl overflow-hidden border border-white/5 bg-[#04091E]"></div>
+      </div>
+
       <!-- Two-Column Execution Controls: Strategy Forward-Tester + Manual Order Ticket -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -1825,6 +1867,174 @@
         </div>
       </div>
     </div>
+
+    <!-- TAB 6: LIVE OPTION CHAIN, OI WALLS & PAYOFF BUILDER — Phase P6 -->
+    <div id="tab-options" class="hidden space-y-6">
+
+      <!-- Top F&O Intelligence Strip -->
+      <div class="razor-card razor-card-glow rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center space-x-2">
+              <span>⛓️</span><span>Live Option Chain, OI Walls &amp; Expiry Payoff Simulator</span>
+              <span id="opt-source-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-[#3395FF] border border-blue-500/25">SIMULATED</span>
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Real-time Max Pain, Call/Put Resistance &amp; Support Walls, ATM Straddle range, Black-Scholes Greeks &amp; multi-leg Paper Deployment.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <select id="opt-underlying" onchange="refreshOptionChainAndPayoff()"
+              class="bg-black/40 border border-white/10 rounded-lg px-3 py-1.5 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              <option value="NIFTY 50">NIFTY 50 (Lot 75)</option>
+              <option value="BANKNIFTY">BANKNIFTY (Lot 30)</option>
+              <option value="FINNIFTY">FINNIFTY (Lot 65)</option>
+              <option value="SENSEX">SENSEX (Lot 20)</option>
+            </select>
+            <button type="button" onclick="refreshOptionChainAndPayoff()"
+              class="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/10 transition">
+              ↻ Refresh Chain
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 text-xs font-mono">
+          <div class="p-3 rounded-xl bg-black/35 border border-white/10">
+            <div class="text-[10px] text-slate-400 font-sans">Spot / Expiry</div>
+            <div id="opt-spot" class="text-sm font-extrabold text-white mt-0.5">24,150.00</div>
+            <div id="opt-expiry" class="text-[10px] text-slate-500 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-amber-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Max Pain Strike</div>
+            <div id="opt-max-pain" class="text-sm font-extrabold text-amber-300 mt-0.5">24,150</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Writer Equilibrium</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-rose-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Call Wall (Res)</div>
+            <div id="opt-call-wall" class="text-sm font-extrabold text-rose-400 mt-0.5">24,300</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Highest CE OI</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-emerald-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Put Wall (Sup)</div>
+            <div id="opt-put-wall" class="text-sm font-extrabold text-emerald-400 mt-0.5">24,000</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Highest PE OI</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-cyan-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">ATM Straddle (±1σ)</div>
+            <div id="opt-straddle" class="text-sm font-extrabold text-[#00D2D3] mt-0.5">₹280</div>
+            <div id="opt-range" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-blue-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Chain PCR</div>
+            <div id="opt-pcr" class="text-sm font-extrabold text-[#3395FF] mt-0.5">1.10</div>
+            <div id="opt-sentiment" class="text-[10px] text-slate-400 mt-0.5">NEUTRAL</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Leg Strategy Payoff Builder -->
+      <div class="razor-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 id="payoff-strategy-title" class="text-sm font-bold text-white">🎯 Options Strategy Payoff Builder — Iron Condor</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Select an institutional multi-leg F&amp;O preset to inspect Expiry Payoff, Breakevens &amp; Net Greeks, then deploy straight to Paper Trading.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="text-slate-400">Lots:</label>
+            <input type="number" id="opt-lots" value="1" min="1" max="25" onchange="loadPayoffPreset(currentPayoffPreset)"
+              class="w-16 bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 font-mono text-slate-200 text-center">
+            <button type="button" id="btn-deploy-options-paper" onclick="deployOptionsToPaper()"
+              class="px-4 py-2 rounded-xl font-semibold text-white transition-all"
+              style="background:linear-gradient(135deg,#0B72E7,#00D2D3);box-shadow:0 4px 14px rgba(11,114,231,0.3);">
+              🚀 Paper-Deploy Legs →
+            </button>
+          </div>
+        </div>
+
+        <!-- Preset Strategy Pills -->
+        <div class="flex flex-wrap gap-2 text-xs">
+          <button type="button" onclick="loadPayoffPreset('IRON_CONDOR')"
+            class="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-slate-200 transition">🦅 Iron Condor</button>
+          <button type="button" onclick="loadPayoffPreset('SHORT_STRADDLE')"
+            class="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-slate-200 transition">⚖️ Short Straddle</button>
+          <button type="button" onclick="loadPayoffPreset('SHORT_STRANGLE')"
+            class="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-slate-200 transition">🎯 Short Strangle</button>
+          <button type="button" onclick="loadPayoffPreset('BULL_CALL_SPREAD')"
+            class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 transition">📈 Bull Call Spread</button>
+          <button type="button" onclick="loadPayoffPreset('BEAR_PUT_SPREAD')"
+            class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 transition">📉 Bear Put Spread</button>
+        </div>
+
+        <!-- Payoff Metrics + Greeks Strip -->
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 text-xs font-mono">
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Max Profit</div>
+            <div id="payoff-max-profit" class="text-sm font-bold text-emerald-400 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Max Loss</div>
+            <div id="payoff-max-loss" class="text-sm font-bold text-rose-400 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Breakevens</div>
+            <div id="payoff-breakevens" class="text-xs font-bold text-amber-300 mt-1">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Est. PoP</div>
+            <div id="payoff-pop" class="text-sm font-bold text-[#00D2D3] mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Est. Margin</div>
+            <div id="payoff-margin" class="text-sm font-bold text-slate-200 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/30 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Net Greeks</div>
+            <div id="payoff-greeks" class="text-[10px] text-cyan-300 mt-1">Δ -- · Θ --</div>
+          </div>
+        </div>
+
+        <!-- Active Legs Pills -->
+        <div id="payoff-legs-list" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+        <div id="payoff-deploy-status" class="text-xs font-mono text-emerald-400 min-h-[16px]"></div>
+
+        <!-- Expiry Payoff Chart -->
+        <div class="h-64 w-full">
+          <canvas id="payoffChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Strike-by-Strike Live Option Chain & OI Wall Table -->
+      <div class="razor-card rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h4 class="text-sm font-bold text-white">📊 Strike-by-Strike Option Chain &amp; OI Walls</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Proportional Call (rose) &amp; Put (emerald) OI walls with ATM, Max Pain, Resistance &amp; Support tags</p>
+          </div>
+          <span class="text-[10px] font-mono text-slate-400">±10 Strikes Around ATM</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-xl border border-white/5 bg-black/30">
+          <table class="w-full text-xs font-mono">
+            <thead class="text-[10px] uppercase text-slate-400 bg-[#080F26] sticky top-0 z-10">
+              <tr>
+                <th class="px-2.5 py-2 text-right">CE OI (Wall)</th>
+                <th class="px-2.5 py-2 text-right">CE IV</th>
+                <th class="px-2.5 py-2 text-right">CE Δ</th>
+                <th class="px-2.5 py-2 text-right text-emerald-300">CE LTP</th>
+                <th class="px-3 py-2 text-center bg-white/[0.04] text-white">STRIKE</th>
+                <th class="px-2.5 py-2 text-left text-rose-300">PE LTP</th>
+                <th class="px-2.5 py-2 text-left">PE Δ</th>
+                <th class="px-2.5 py-2 text-left">PE IV</th>
+                <th class="px-2.5 py-2 text-left">PE OI (Wall)</th>
+              </tr>
+            </thead>
+            <tbody id="option-chain-body" class="divide-y divide-white/5 text-slate-300">
+              <tr>
+                <td colspan="9" class="px-3 py-8 text-center text-slate-500 font-sans">Open this tab to load live Option Chain &amp; OI Walls.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- BROKER FEED (UPSTOX) & PERSONAL ALERTS MODAL — Phase P4 -->
@@ -1934,6 +2144,15 @@
   <!-- SCRIPT LOGIC -->
   <script>
     let equityChartInstance = null;
+    let payoffChartInstance = null;
+    let lwChart = null;
+    let lwCandleSeries = null;
+    let lwEma20Series = null;
+    let lwEma50Series = null;
+    let lwVwapSeries = null;
+    let lwPriceLines = [];
+    let lwLastCandle = null;
+    let currentPayoffPreset = 'IRON_CONDOR';
     let ws = null;
     let selectedBacktestCsvFile = null;
     let latestBacktestTrades = [];
@@ -1941,10 +2160,10 @@
     let latestBacktestResult = null;
     let liveMarketPrices = { 'NIFTY 50': 24150.0, 'BANKNIFTY': 51800.0, 'FINNIFTY': 23900.0, 'SENSEX': 79500.0 };
 
-    // Tab Switching (Phase D/P3 active/inactive pill styles)
+    // Tab Switching (Phase D/P3/P6 active/inactive pill styles)
     function switchTab(tabId) {
       const baseBtn = 'flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200';
-      ['guardian', 'copilot', 'backtest', 'paper', 'research'].forEach(t => {
+      ['guardian', 'copilot', 'backtest', 'paper', 'options', 'research'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         document.getElementById(`tab-btn-${t}`).className = `tab-btn-inactive ${baseBtn}`;
       });
@@ -1955,6 +2174,9 @@
         initEquityChart();
       } else if (tabId === 'paper') {
         refreshPaperPortfolio();
+        loadLiveCandleChart();
+      } else if (tabId === 'options') {
+        refreshOptionChainAndPayoff();
       }
     }
 
@@ -1996,6 +2218,7 @@
     function updateTick(tick) {
       liveMarketPrices[tick.symbol] = tick.ltp;
       updatePaperTicketLtp();
+      updateLiveCandleFromTick(tick);
       const flashClass = tick.change_percent >= 0 ? 'flash-green' : 'flash-red';
       const formattedPrice = tick.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 });
       const chgSign = `${tick.change_percent >= 0 ? '+' : ''}${tick.change_percent}%`;
@@ -3412,6 +3635,7 @@
         statusEl.textContent = `✅ ${data.message}`;
         statusEl.className = 'text-[11px] text-emerald-400 min-h-[16px]';
         await refreshPaperPortfolio();
+        await loadLiveCandleChart();
       } catch (err) {
         statusEl.textContent = `Error: ${err}`;
         statusEl.className = 'text-[11px] text-rose-400 min-h-[16px]';
@@ -3423,6 +3647,7 @@
         await fetch(`/api/v1/paper/positions/${positionId}/close`, { method: 'POST' });
         await refreshPaperPortfolio();
         await refreshScorecard();
+        await loadLiveCandleChart();
       } catch (e) {}
     }
 
@@ -3443,6 +3668,370 @@
         });
         await refreshPaperPortfolio();
       } catch (e) {}
+    }
+
+    // ==================== LIVE CANDLESTICKS & OPTION CHAIN / PAYOFF (Phase P6) ====================
+    function ensureLightweightChart() {
+      const container = document.getElementById('liveCandleChart');
+      if (!container || typeof window.LightweightCharts === 'undefined') return false;
+      if (!lwChart) {
+        lwChart = window.LightweightCharts.createChart(container, {
+          layout: {
+            background: { color: '#04091E' },
+            textColor: '#94a3b8',
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 11,
+          },
+          grid: {
+            vertLines: { color: 'rgba(255,255,255,0.04)' },
+            horzLines: { color: 'rgba(255,255,255,0.05)' },
+          },
+          rightPriceScale: { borderColor: 'rgba(255,255,255,0.1)' },
+          timeScale: { borderColor: 'rgba(255,255,255,0.1)', timeVisible: true, secondsVisible: false },
+          crosshair: { mode: 1 },
+          width: container.clientWidth || 720,
+          height: 288,
+        });
+        lwCandleSeries = lwChart.addCandlestickSeries({
+          upColor: '#10b981',
+          downColor: '#ef4444',
+          borderUpColor: '#10b981',
+          borderDownColor: '#ef4444',
+          wickUpColor: '#10b981',
+          wickDownColor: '#ef4444',
+        });
+        lwEma20Series = lwChart.addLineSeries({ color: '#3395FF', lineWidth: 1.5, title: 'EMA 20' });
+        lwEma50Series = lwChart.addLineSeries({ color: '#f59e0b', lineWidth: 1.5, title: 'EMA 50' });
+        lwVwapSeries = lwChart.addLineSeries({ color: '#00D2D3', lineWidth: 1.5, lineStyle: 2, title: 'VWAP' });
+
+        window.addEventListener('resize', () => {
+          if (lwChart && container.clientWidth > 0) {
+            lwChart.applyOptions({ width: container.clientWidth });
+          }
+        });
+      } else if (container.clientWidth > 0) {
+        lwChart.applyOptions({ width: container.clientWidth });
+      }
+      return true;
+    }
+
+    async function loadLiveCandleChart() {
+      const sym = (document.getElementById('chart-symbol-select') && document.getElementById('chart-symbol-select').value) || 'NIFTY 50';
+      const tf = parseInt((document.getElementById('chart-tf-select') && document.getElementById('chart-tf-select').value) || '60', 10);
+      try {
+        const res = await fetch(`/api/v1/stream/candles?symbol=${encodeURIComponent(sym)}&timeframe_seconds=${tf}&limit=120`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!ensureLightweightChart()) return;
+
+        const candles = data.candles || [];
+        lwCandleSeries.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+        lwEma20Series.setData(candles.map(c => ({ time: c.time, value: c.ema_20 })));
+        lwEma50Series.setData(candles.map(c => ({ time: c.time, value: c.ema_50 })));
+        lwVwapSeries.setData(candles.map(c => ({ time: c.time, value: c.vwap })));
+        lwLastCandle = candles.length ? Object.assign({}, candles[candles.length - 1]) : null;
+
+        // Draw horizontal Entry / SL / Target lines for open virtual positions on this symbol
+        lwPriceLines.forEach(pl => { try { lwCandleSeries.removePriceLine(pl); } catch (e) {} });
+        lwPriceLines = [];
+        (data.open_positions || []).forEach(pos => {
+          lwPriceLines.push(lwCandleSeries.createPriceLine({
+            price: pos.entry_price,
+            color: '#3395FF',
+            lineWidth: 2,
+            lineStyle: 0,
+            axisLabelVisible: true,
+            title: `${pos.side} Entry`,
+          }));
+          if (pos.stop_loss_price) {
+            lwPriceLines.push(lwCandleSeries.createPriceLine({
+              price: pos.stop_loss_price,
+              color: '#ef4444',
+              lineWidth: 1,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: 'SL',
+            }));
+          }
+          if (pos.target_price) {
+            lwPriceLines.push(lwCandleSeries.createPriceLine({
+              price: pos.target_price,
+              color: '#10b981',
+              lineWidth: 1,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: 'Target',
+            }));
+          }
+        });
+        lwChart.timeScale().fitContent();
+      } catch (e) {}
+    }
+
+    function updateLiveCandleFromTick(tick) {
+      if (!lwCandleSeries || !lwLastCandle) return;
+      const symSel = document.getElementById('chart-symbol-select');
+      if (!symSel || symSel.value !== tick.symbol) return;
+      const tf = parseInt((document.getElementById('chart-tf-select') && document.getElementById('chart-tf-select').value) || '60', 10);
+      const bucketTime = Math.floor(Date.now() / 1000 / tf) * tf;
+      if (bucketTime > lwLastCandle.time) {
+        lwLastCandle = { time: bucketTime, open: tick.ltp, high: tick.ltp, low: tick.ltp, close: tick.ltp };
+      } else {
+        lwLastCandle.high = Math.max(lwLastCandle.high, tick.ltp);
+        lwLastCandle.low = Math.min(lwLastCandle.low, tick.ltp);
+        lwLastCandle.close = tick.ltp;
+      }
+      try { lwCandleSeries.update(lwLastCandle); } catch (e) {}
+    }
+
+    async function refreshOptionChainAndPayoff() {
+      await Promise.all([refreshOptionChain(), loadPayoffPreset(currentPayoffPreset)]);
+    }
+
+    async function refreshOptionChain() {
+      const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+      try {
+        const res = await fetch(`/api/v1/options/chain?underlying=${encodeURIComponent(underlying)}&strikes_each_side=10`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const srcBadge = document.getElementById('opt-source-badge');
+        if (srcBadge) {
+          srcBadge.textContent = data.source === 'upstox' ? 'UPSTOX LIVE' : 'SIMULATED (BS-GREEKS)';
+          srcBadge.className = data.source === 'upstox'
+            ? 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-[#3395FF] border border-blue-500/25';
+        }
+        document.getElementById('opt-spot').textContent = Number(data.spot_price).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        document.getElementById('opt-expiry').textContent = `Exp: ${data.expiry_label}`;
+        document.getElementById('opt-max-pain').textContent = Number(data.max_pain_strike).toLocaleString('en-IN');
+        document.getElementById('opt-call-wall').textContent = Number(data.call_resistance_strike).toLocaleString('en-IN');
+        document.getElementById('opt-put-wall').textContent = Number(data.put_support_strike).toLocaleString('en-IN');
+        document.getElementById('opt-straddle').textContent = `₹${Number(data.atm_straddle_premium).toLocaleString('en-IN')}`;
+        document.getElementById('opt-range').textContent = `${Math.round(data.expected_range_low)} – ${Math.round(data.expected_range_high)}`;
+        document.getElementById('opt-pcr').textContent = Number(data.pcr).toFixed(2);
+        const sentEl = document.getElementById('opt-sentiment');
+        sentEl.textContent = data.sentiment;
+        sentEl.className = `text-[10px] mt-0.5 font-bold ${data.sentiment === 'BULLISH' ? 'text-emerald-400' : data.sentiment === 'BEARISH' ? 'text-rose-400' : 'text-slate-400'}`;
+
+        renderOptionChainTable(data.strikes || []);
+      } catch (e) {}
+    }
+
+    function renderOptionChainTable(strikes) {
+      const tbody = document.getElementById('option-chain-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!strikes.length) return;
+
+      const maxOi = Math.max(1, ...strikes.map(s => Math.max(s.call.oi || 0, s.put.oi || 0)));
+
+      strikes.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = row.is_atm ? 'bg-[#0B72E7]/15 border-y border-[#0B72E7]/40' : 'hover:bg-white/[0.02]';
+
+        // CE OI with proportional visual bar
+        const ceOiTd = document.createElement('td');
+        ceOiTd.className = 'px-2.5 py-2 text-right relative';
+        const cePct = Math.min(100, Math.round((row.call.oi / maxOi) * 100));
+        const ceBar = document.createElement('div');
+        ceBar.className = 'absolute inset-y-1 right-0 bg-rose-500/20 rounded-l';
+        ceBar.style.width = `${cePct}%`;
+        const ceTxt = document.createElement('span');
+        ceTxt.className = 'relative z-10 text-slate-200';
+        ceTxt.textContent = `${(row.call.oi / 100000).toFixed(1)}L`;
+        ceOiTd.appendChild(ceBar);
+        ceOiTd.appendChild(ceTxt);
+
+        const ceIvTd = document.createElement('td');
+        ceIvTd.className = 'px-2.5 py-2 text-right text-slate-400';
+        ceIvTd.textContent = `${row.call.iv}%`;
+
+        const ceDeltaTd = document.createElement('td');
+        ceDeltaTd.className = 'px-2.5 py-2 text-right text-slate-400';
+        ceDeltaTd.textContent = Number(row.call.delta).toFixed(2);
+
+        const ceLtpTd = document.createElement('td');
+        ceLtpTd.className = 'px-2.5 py-2 text-right font-bold text-emerald-300';
+        ceLtpTd.textContent = `₹${Number(row.call.ltp).toFixed(1)}`;
+
+        // Center Strike cell with ATM / Max Pain / OI Wall badges
+        const strikeTd = document.createElement('td');
+        strikeTd.className = 'px-3 py-2 text-center bg-white/[0.04] font-extrabold text-white';
+        const strikeMain = document.createElement('div');
+        strikeMain.textContent = String(Math.round(row.strike));
+        strikeTd.appendChild(strikeMain);
+
+        const tags = [];
+        if (row.is_atm) tags.push({ txt: 'ATM', cls: 'bg-[#0B72E7]/30 text-[#3395FF]' });
+        if (row.is_max_pain) tags.push({ txt: 'MP', cls: 'bg-amber-500/25 text-amber-300' });
+        if (row.is_call_wall) tags.push({ txt: 'RES', cls: 'bg-rose-500/25 text-rose-300' });
+        if (row.is_put_wall) tags.push({ txt: 'SUP', cls: 'bg-emerald-500/25 text-emerald-300' });
+        if (tags.length) {
+          const tagRow = document.createElement('div');
+          tagRow.className = 'flex justify-center gap-1 mt-0.5';
+          tags.forEach(tg => {
+            const sp = document.createElement('span');
+            sp.className = `px-1 rounded text-[9px] font-bold ${tg.cls}`;
+            sp.textContent = tg.txt;
+            tagRow.appendChild(sp);
+          });
+          strikeTd.appendChild(tagRow);
+        }
+
+        const peLtpTd = document.createElement('td');
+        peLtpTd.className = 'px-2.5 py-2 text-left font-bold text-rose-300';
+        peLtpTd.textContent = `₹${Number(row.put.ltp).toFixed(1)}`;
+
+        const peDeltaTd = document.createElement('td');
+        peDeltaTd.className = 'px-2.5 py-2 text-left text-slate-400';
+        peDeltaTd.textContent = Number(row.put.delta).toFixed(2);
+
+        const peIvTd = document.createElement('td');
+        peIvTd.className = 'px-2.5 py-2 text-left text-slate-400';
+        peIvTd.textContent = `${row.put.iv}%`;
+
+        // PE OI with proportional visual bar
+        const peOiTd = document.createElement('td');
+        peOiTd.className = 'px-2.5 py-2 text-left relative';
+        const pePct = Math.min(100, Math.round((row.put.oi / maxOi) * 100));
+        const peBar = document.createElement('div');
+        peBar.className = 'absolute inset-y-1 left-0 bg-emerald-500/20 rounded-r';
+        peBar.style.width = `${pePct}%`;
+        const peTxt = document.createElement('span');
+        peTxt.className = 'relative z-10 text-slate-200';
+        peTxt.textContent = `${(row.put.oi / 100000).toFixed(1)}L`;
+        peOiTd.appendChild(peBar);
+        peOiTd.appendChild(peTxt);
+
+        tr.appendChild(ceOiTd);
+        tr.appendChild(ceIvTd);
+        tr.appendChild(ceDeltaTd);
+        tr.appendChild(ceLtpTd);
+        tr.appendChild(strikeTd);
+        tr.appendChild(peLtpTd);
+        tr.appendChild(peDeltaTd);
+        tr.appendChild(peIvTd);
+        tr.appendChild(peOiTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadPayoffPreset(preset) {
+      currentPayoffPreset = preset || 'IRON_CONDOR';
+      const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+      const lots = Math.max(1, parseInt((document.getElementById('opt-lots') && document.getElementById('opt-lots').value) || '1', 10));
+      try {
+        const res = await fetch('/api/v1/options/payoff', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ underlying, preset: currentPayoffPreset, lots })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        document.getElementById('payoff-strategy-title').textContent = `🎯 Options Strategy Payoff Builder — ${data.strategy_name} (${data.underlying})`;
+        document.getElementById('payoff-max-profit').textContent = data.max_profit_label;
+        document.getElementById('payoff-max-loss').textContent = data.max_loss_label;
+        document.getElementById('payoff-breakevens').textContent = (data.breakevens && data.breakevens.length) ? data.breakevens.join(' / ') : 'N/A';
+        document.getElementById('payoff-pop').textContent = `${data.probability_of_profit_pct}%`;
+        document.getElementById('payoff-margin').textContent = `₹${Number(data.estimated_margin_inr).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+        document.getElementById('payoff-greeks').textContent = `Δ ${data.net_delta} · Θ ${data.net_theta}/d · ν ${data.net_vega}`;
+
+        const legsEl = document.getElementById('payoff-legs-list');
+        legsEl.innerHTML = '';
+        (data.legs || []).forEach(leg => {
+          const pill = document.createElement('span');
+          pill.className = leg.action === 'SELL'
+            ? 'px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30'
+            : 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          pill.textContent = `${leg.action} ${leg.lots}L ${leg.symbol} @ ₹${leg.premium}`;
+          legsEl.appendChild(pill);
+        });
+
+        renderPayoffChart(data.payoff_curve || []);
+      } catch (e) {}
+    }
+
+    function renderPayoffChart(curve) {
+      const canvas = document.getElementById('payoffChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (payoffChartInstance) payoffChartInstance.destroy();
+
+      payoffChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: curve.map(p => Math.round(p.spot)),
+          datasets: [{
+            label: 'Expiry P&L (₹)',
+            data: curve.map(p => p.pnl),
+            borderWidth: 2.5,
+            pointRadius: 0,
+            tension: 0.1,
+            fill: { target: 'origin', above: 'rgba(16, 185, 129, 0.22)', below: 'rgba(239, 68, 68, 0.22)' },
+            segment: {
+              borderColor: c => (c.p0.parsed.y >= 0 && c.p1.parsed.y >= 0) ? '#10b981' : '#ef4444'
+            }
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(8, 15, 38, 0.95)',
+              borderColor: 'rgba(11, 114, 231, 0.4)',
+              borderWidth: 1,
+              callbacks: {
+                title: items => `Expiry Spot: ${items[0].label}`,
+                label: c => ` P&L: ${fmtInr(c.parsed.y, true)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(255,255,255,0.04)' },
+              ticks: { color: '#64748b', maxTicksLimit: 10, font: { size: 10, family: 'JetBrains Mono' } }
+            },
+            y: {
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: {
+                color: '#64748b',
+                font: { size: 10, family: 'JetBrains Mono' },
+                callback: v => `₹${Number(v).toLocaleString('en-IN')}`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function deployOptionsToPaper() {
+      const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+      const lots = Math.max(1, parseInt((document.getElementById('opt-lots') && document.getElementById('opt-lots').value) || '1', 10));
+      const statusEl = document.getElementById('payoff-deploy-status');
+      statusEl.textContent = 'Deploying multi-leg options basket into Paper Trading...';
+      try {
+        const res = await fetch('/api/v1/paper/options/deploy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ underlying, preset: currentPayoffPreset, lots })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = `❌ ${data.detail || 'Deployment failed'}`;
+          statusEl.className = 'text-xs font-mono text-rose-400 min-h-[16px]';
+          return;
+        }
+        statusEl.textContent = `✅ ${data.message} Switch to Paper Trading tab to monitor & square off.`;
+        statusEl.className = 'text-xs font-mono text-emerald-400 min-h-[16px]';
+        await refreshPaperPortfolio();
+      } catch (err) {
+        statusEl.textContent = `Error: ${err}`;
+      }
     }
 
     // ==================== UPSTOX BROKER & PERSONAL ALERTS (Phase P4) ====================

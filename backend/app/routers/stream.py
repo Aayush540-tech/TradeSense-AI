@@ -3,6 +3,7 @@ import logging
 from typing import Dict, List, Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
 from app.services.market_feed import market_feed
+from app.services.paper_trading_service import paper_engine
 from app.schemas.market import TickData, OptionChainSummary, MarketFeedStatus
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,25 @@ async def get_option_chain_summary(
 ):
     """Retrieves the latest Put-Call Ratio (PCR) and ATM implied volatility metrics."""
     return await market_feed.get_latest_option_chain(underlying)
+
+
+@router.get("/candles")
+async def get_live_candle_series(
+    symbol: str = Query("NIFTY 50", description="Target index symbol"),
+    timeframe_seconds: int = Query(60, ge=5, le=300, description="Candle interval in seconds"),
+    limit: int = Query(120, ge=20, le=260, description="Maximum bars to return"),
+    user_id: str = Query("trader_default", description="Trader ID"),
+):
+    """
+    Returns live rolling OHLCV candlesticks + EMA 20, EMA 50, VWAP overlays and open paper
+    position Entry/SL/Target lines for TradingView Lightweight Charts.
+    """
+    return await paper_engine.get_live_candles_payload(
+        symbol=symbol,
+        timeframe_seconds=timeframe_seconds,
+        limit=limit,
+        user_id=user_id,
+    )
 
 
 @router.websocket("/ws")

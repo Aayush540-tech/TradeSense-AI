@@ -30,6 +30,7 @@ from app.services.risk_engine import risk_engine
 from app.services.strategy_compiler import (
     CompiledStrategyRule,
     compile_strategy,
+    compute_dataframe_indicators,
     compute_latest_bar_indicators,
     evaluate_compiled_conditions,
 )
@@ -150,9 +151,20 @@ class LiveCandleAggregator:
             return 0
         key = (symbol, timeframe_seconds)
         bars: Deque[dict] = deque(maxlen=self.max_bars)
-        for idx, c in enumerate(candles[-self.max_bars:]):
+        now_ts = int(time.time())
+        recent = candles[-self.max_bars:]
+        total = len(recent)
+        for idx, c in enumerate(recent):
+            # Convert ISO timestamp to unix seconds if parseable, else space cleanly back from now
+            ts_sec = now_ts - (total - idx) * timeframe_seconds
+            ts_raw = c.get("timestamp")
+            if ts_raw:
+                try:
+                    ts_sec = int(datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00")).timestamp())
+                except Exception:
+                    pass
             bars.append({
-                "bucket": idx,
+                "bucket": int(ts_sec // timeframe_seconds),
                 "open": float(c["open"]),
                 "high": float(c["high"]),
                 "low": float(c["low"]),
@@ -162,6 +174,53 @@ class LiveCandleAggregator:
         self._current_bar.pop(key, None)
         self._recompute_indicators(key)
         return len(bars)
+
+    def get_candle_series(
+        self,
+        symbol: str,
+        timeframe_seconds: int,
+        ref_price: float,
+        limit: int = 120,
+    ) -> List[dict]:
+        """
+        Returns TradingView Lightweight Charts-ready OHLC + EMA20/EMA50/VWAP series
+        with strictly ascending unique Unix epoch second timestamps.
+        """
+        key = (symbol, timeframe_seconds)
+        if key not in self._bars:
+            self._seed_warmup(key, ref_price, time.time())
+        bars = list(self._bars[key])
+        cur = self._current_bar.get(key)
+        if cur:
+            bars.append(cur)
+        if not bars:
+            return []
+
+        import pandas as pd
+
+        df = pd.DataFrame(bars)
+        df["volume"] = 1.0
+        enriched = compute_dataframe_indicators(df)
+        tail = enriched.tail(limit)
+
+        out: List[dict] = []
+        last_time = -1
+        for _, row in tail.iterrows():
+            t_sec = int(row["bucket"]) * timeframe_seconds
+            if t_sec <= last_time:
+                t_sec = last_time + timeframe_seconds
+            last_time = t_sec
+            out.append({
+                "time": t_sec,
+                "open": round(float(row["open"]), 2),
+                "high": round(float(row["high"]), 2),
+                "low": round(float(row["low"]), 2),
+                "close": round(float(row["close"]), 2),
+                "ema_20": round(float(row["ema_20"]), 2),
+                "ema_50": round(float(row["ema_50"]), 2),
+                "vwap": round(float(row["vwap"]), 2),
+            })
+        return out
 
     def _recompute_indicators(self, key: Tuple[str, int]) -> Dict[str, float]:
         bars = list(self._bars[key])
@@ -864,6 +923,77 @@ class PaperTradingEngine:
 
     def get_strategies(self, user_id: str = "trader_default") -> List[PaperStrategyState]:
         return self.get_portfolio_summary(user_id).active_strategies
+
+    async def get_live_candles_payload(
+        self,
+        symbol: str = "NIFTY 50",
+        timeframe_seconds: int = 60,
+        limit: int = 120,
+        user_id: str = "trader_default",
+    ) -> dict:
+        """Returns live OHLC + EMA/VWAP candle series plus open virtual positions for chart lines."""
+        self._ensure_loaded(user_id)
+        ref_price = self._get_reference_price(symbol)
+        # Seed from Upstox if connected and candles not yet initialized
+        if (symbol, timeframe_seconds) not in self.candle_agg._bars and upstox_client.is_authenticated and market_feed.active_provider == "upstox":
+            try:
+                hist = await upstox_client.fetch_intraday_candles(symbol, interval="1minute")
+                if hist:
+                    self.candle_agg.seed_historical_candles(symbol, timeframe_seconds, hist)
+            except Exception:
+                pass
+        candles = self.candle_agg.get_candle_series(symbol, timeframe_seconds, ref_price, limit=limit)
+        open_pos = [
+            p.model_dump()
+            for p in self.open_positions.get(user_id, [])
+            if p.symbol == symbol
+        ]
+        return {
+            "symbol": symbol,
+            "timeframe_seconds": timeframe_seconds,
+            "ltp": ref_price,
+            "candles": candles,
+            "open_positions": open_pos,
+        }
+
+    async def deploy_options_legs(
+        self,
+        strategy_name: str,
+        underlying: str,
+        legs: list,
+        net_credit_debit: float,
+        user_id: str = "trader_default",
+    ) -> dict:
+        """Opens every leg of a multi-leg F&O options strategy inside the virtual paper portfolio."""
+        self._ensure_loaded(user_id)
+        opened = []
+        for leg in legs:
+            self.latest_prices[leg.symbol] = leg.premium
+            pos = self._open_position(
+                user_id=user_id,
+                symbol=leg.symbol,
+                side=leg.action,
+                quantity=leg.quantity,
+                ref_price=leg.premium,
+                stop_loss_pct=None,
+                target_pct=None,
+                trailing_sl_pct=None,
+                slippage_pct=0.05,
+                source="MANUAL",
+                strategy_id=None,
+                feed_risk_guardian=True,
+            )
+            opened.append(pos.model_dump())
+
+        await self._broadcast_update(user_id, force=True)
+        return {
+            "strategy_name": strategy_name,
+            "underlying": underlying,
+            "legs_deployed": len(opened),
+            "positions": opened,
+            "net_credit_debit": net_credit_debit,
+            "message": f"Deployed {strategy_name} ({len(opened)} legs on {underlying}) into Paper Trading portfolio.",
+        }
 
     async def reset_account(self, initial_capital: float = 500000.0, user_id: str = "trader_default") -> PaperPortfolioSummary:
         local_db.clear_paper_data(user_id)

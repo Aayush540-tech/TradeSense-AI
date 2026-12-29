@@ -263,8 +263,8 @@ class UpstoxClient:
             logger.debug(f"Upstox expiry lookup fallback for {underlying}: {e}")
         return "current_week"
 
-    async def fetch_option_chain(self, underlying: str = "NIFTY 50") -> OptionChainSummary:
-        """Fetches live Upstox v2 /option/chain and derives PCR, ATM Strike, ATM IV, and Sentiment."""
+    async def fetch_full_option_chain_raw(self, underlying: str = "NIFTY 50") -> tuple:
+        """Fetches raw strike-by-strike option chain array and resolved expiry label from Upstox v2."""
         inst_key = UPSTOX_INDEX_KEYS.get(underlying, UPSTOX_INDEX_KEYS["NIFTY 50"])
         expiry = await self._resolve_nearest_expiry(underlying)
         url = f"{UPSTOX_BASE_URL}/option/chain"
@@ -277,7 +277,11 @@ class UpstoxClient:
             if resp.status_code != 200:
                 raise RuntimeError(f"Upstox option chain error ({resp.status_code}): {resp.text[:200]}")
             rows = resp.json().get("data") or []
+        return rows, expiry
 
+    async def fetch_option_chain(self, underlying: str = "NIFTY 50") -> OptionChainSummary:
+        """Fetches live Upstox v2 /option/chain and derives PCR, ATM Strike, ATM IV, and Sentiment."""
+        rows, _ = await self.fetch_full_option_chain_raw(underlying)
         return self.parse_option_chain_payload(underlying, rows)
 
     @staticmethod

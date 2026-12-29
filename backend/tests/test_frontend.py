@@ -56,6 +56,13 @@ async def test_root_serves_html_dashboard():
         assert "compiled-rule-card" in content
         assert "btn-save-strategy" in content
         assert "saved-strategies-list" in content
+        # Phase P6 Live Candlestick Chart & Option Chain / Payoff UI checks
+        assert "liveCandleChart" in content
+        assert "tab-options" in content
+        assert "tab-btn-options" in content
+        assert "payoffChart" in content
+        assert "option-chain-body" in content
+        assert "btn-deploy-options-paper" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

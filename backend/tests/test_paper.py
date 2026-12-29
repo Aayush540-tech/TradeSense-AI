@@ -205,3 +205,52 @@ async def test_automated_strategy_forward_tester_live_entry_target_and_controls(
         assert r_res.status_code == 200 and r_res.json()["status"] == "RUNNING"
         st_res = await ac.post(f"/api/v1/paper/strategies/{sid}/stop?user_id={uid}")
         assert st_res.status_code == 200 and st_res.json()["status"] == "STOPPED"
+
+
+@pytest.mark.anyio
+async def test_automated_short_vwap_strategy_live_paper_execution():
+    uid = "paper_short_user"
+    await paper_engine.reset_account(initial_capital=500000.0, user_id=uid)
+    await paper_engine.process_tick(_make_tick("BANKNIFTY", 52000.0), now_ts=1_700_100_000.0)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.post(
+            f"/api/v1/paper/strategies/start?user_id={uid}",
+            json={
+                "prompt": "Short BANKNIFTY below VWAP with 0.6% SL and 1.2% target",
+                "symbol": "BANKNIFTY",
+                "timeframe_seconds": 10,
+                "capital_allocation": 150000.0,
+                "stop_loss_pct": 0.6,
+                "target_pct": 1.2,
+                "slippage_pct": 0.02,
+                "auto_square_off_ist": False,
+            },
+        )
+        assert res.status_code == 200
+        strat = res.json()
+        assert strat["direction"] == "SELL"
+        assert "vwap" in strat["latest_indicators"]
+        assert "supertrend" in strat["latest_indicators"]
+        assert "macd" in strat["latest_indicators"]
+
+        # Drop price cleanly below VWAP across a candle boundary to trigger automated SHORT entry
+        await paper_engine.process_tick(_make_tick("BANKNIFTY", 51850.0), now_ts=1_700_100_005.0)
+        await paper_engine.process_tick(_make_tick("BANKNIFTY", 51750.0), now_ts=1_700_100_020.0)
+
+        port = paper_engine.get_portfolio_summary(uid)
+        assert len(port.open_positions) == 1
+        short_pos = port.open_positions[0]
+        assert short_pos.side == "SELL"
+        assert short_pos.target_price < short_pos.entry_price
+        assert short_pos.stop_loss_price > short_pos.entry_price
+
+        # Drop below short target -> closes profitably with TARGET_HIT
+        await paper_engine.process_tick(_make_tick("BANKNIFTY", short_pos.target_price - 20.0), now_ts=1_700_100_025.0)
+        port_done = paper_engine.get_portfolio_summary(uid)
+        assert len(port_done.open_positions) == 0
+        assert len(port_done.recent_trades) == 1
+        assert port_done.recent_trades[0].side == "SELL"
+        assert port_done.recent_trades[0].exit_reason == "TARGET_HIT"
+        assert port_done.recent_trades[0].net_pnl > 0

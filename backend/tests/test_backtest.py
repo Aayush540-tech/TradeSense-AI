@@ -115,3 +115,107 @@ async def test_custom_csv_backtest_endpoint():
         )
         assert bad_res.status_code == 400
 
+
+@pytest.mark.anyio
+async def test_phase_p5_short_compound_compiler_upstox_and_saved_library():
+    from unittest.mock import AsyncMock, patch
+    from app.services.upstox_service import UpstoxClient, upstox_client
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # 1. Compile compound Short VWAP + RSI + Time Window + SL/Target prompt
+        prompt = "Short NIFTY when close crosses below VWAP and RSI < 45 after 09:30 with 0.6% SL and 1.4% target"
+        comp_res = await ac.post("/api/v1/backtest/compile", json={"prompt": prompt})
+        assert comp_res.status_code == 200
+        rule = comp_res.json()
+        assert rule["direction"] == "SELL"
+        assert rule["entry_start_time"] == "09:30"
+        assert rule["stop_loss_pct"] == 0.6
+        assert rule["target_pct"] == 1.4
+        assert len(rule["conditions"]) == 2
+        assert rule["conditions"][0]["right"] == "vwap"
+        assert rule["conditions"][1]["left"] == "rsi_14"
+
+        # 2. Run Short backtest over built-in dataset -> verify SELL trade types & compiled_rule returned
+        bt_res = await ac.post(
+            "/api/v1/backtest/run",
+            json={"prompt": prompt, "symbol": "NIFTY 50", "initial_capital": 500000.0},
+        )
+        assert bt_res.status_code == 200
+        bt = bt_res.json()
+        assert bt["direction"] == "SELL"
+        assert bt["compiled_rule"]["direction"] == "SELL"
+        for tr in bt["recent_trades"]:
+            assert tr["type"] == "SELL"
+            if tr["exit_price"] < tr["entry_price"]:
+                assert tr["pnl"] > 0
+
+        # 3. Verify SuperTrend + MACD + Bollinger compile cleanly
+        st_res = await ac.post(
+            "/api/v1/backtest/compile",
+            json={"prompt": "Buy NIFTY when SuperTrend is bullish and MACD crosses above signal between 09:30 and 14:45"},
+        )
+        assert st_res.status_code == 200
+        st_rule = st_res.json()
+        assert st_rule["direction"] == "BUY"
+        assert st_rule["entry_start_time"] == "09:30"
+        assert st_rule["entry_end_time"] == "14:45"
+        assert any(c["left"] == "supertrend_dir" for c in st_rule["conditions"])
+        assert any(c["left"] == "macd" for c in st_rule["conditions"])
+
+        # 4. Upstox 1-min -> 5-min resampler & /run-upstox endpoint
+        raw_1m = [
+            {
+                "timestamp": f"2026-12-{(i // 300) + 1:02d}T{9 + ((i % 300) // 60):02d}:{i % 60:02d}:00+05:30",
+                "open": 24100.0 + ((i % 20) - 10) * 3.0,
+                "high": 24112.0 + ((i % 20) - 10) * 3.0,
+                "low": 24090.0 + ((i % 20) - 10) * 3.0,
+                "close": 24105.0 + ((i % 20) - 10) * 3.0,
+                "volume": 5000,
+            }
+            for i in range(250)
+        ]
+        resampled_5m = UpstoxClient.resample_candles(raw_1m, minutes=5)
+        assert len(resampled_5m) >= 30
+
+        upstox_client.set_access_token("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9_bt_test", "Tester")
+        with patch.object(upstox_client, "fetch_historical_candles", new=AsyncMock(return_value=resampled_5m)):
+            upx_res = await ac.post(
+                "/api/v1/backtest/run-upstox",
+                json={
+                    "prompt": "Buy NIFTY when close crosses above lower Bollinger Band",
+                    "symbol": "NIFTY 50",
+                    "days": 10,
+                    "interval": "5minute",
+                },
+            )
+            assert upx_res.status_code == 200
+            upx_bt = upx_res.json()
+            assert upx_bt["data_source"].startswith("upstox:NIFTY 50:5minute")
+            assert upx_bt["total_candles_analyzed"] == len(resampled_5m)
+        upstox_client.disconnect()
+
+        # 5. Saved Strategy Library CRUD (persisted in SQLite)
+        save_res = await ac.post(
+            "/api/v1/backtest/strategies/saved?user_id=p5_lib_user",
+            json={
+                "title": "VWAP Short Scalper",
+                "prompt": prompt,
+                "symbol": "NIFTY 50",
+                "last_win_rate_pct": bt["win_rate_pct"],
+                "last_sharpe": bt["sharpe_ratio"],
+            },
+        )
+        assert save_res.status_code == 200
+        saved_id = save_res.json()["strategy_id"]
+        assert save_res.json()["direction"] == "SELL"
+
+        list_res = await ac.get("/api/v1/backtest/strategies/saved?user_id=p5_lib_user")
+        assert list_res.status_code == 200
+        assert any(s["strategy_id"] == saved_id for s in list_res.json())
+
+        del_res = await ac.delete(f"/api/v1/backtest/strategies/saved/{saved_id}?user_id=p5_lib_user")
+        assert del_res.status_code == 200
+        after_list = await ac.get("/api/v1/backtest/strategies/saved?user_id=p5_lib_user")
+        assert all(s["strategy_id"] != saved_id for s in after_list.json())
+

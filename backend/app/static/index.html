@@ -1177,9 +1177,9 @@
         <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
           <div>
             <h3 class="text-base font-bold text-white">📈 Conversational Strategy Backtesting</h3>
-            <p class="text-xs text-slate-400 mt-1">Translate plain English strategy ideas into vectorized backtests over 3,000 historical 5-min NIFTY candles.</p>
+            <p class="text-xs text-slate-400 mt-1">Compile plain English Long &amp; Short strategies (EMA, VWAP, SuperTrend, MACD, Bollinger, RSI) over Sample, CSV, or live Upstox history.</p>
           </div>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-[#00D2D3] border border-cyan-500/20">3,000 Candles · EMA/RSI Engine</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-[#00D2D3] border border-cyan-500/20">Long/Short · VWAP · SuperTrend · MACD</span>
         </div>
 
         <!-- Quick Template Chips -->
@@ -1193,33 +1193,73 @@
             class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-[#3395FF] transition-all">
             20/50 Golden Cross
           </button>
-          <button onclick="setBacktestPrompt('Test strategy buying NIFTY when RSI crosses back above 30 from oversold')"
-            class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-[#3395FF] transition-all">
-            RSI 30 Mean Reversion
+          <button onclick="setBacktestPrompt('Short NIFTY when close crosses below VWAP and RSI < 45 after 09:30 with 0.6% SL and 1.4% target')"
+            class="px-3 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 transition-all">
+            📉 Short VWAP + RSI&lt;45
+          </button>
+          <button onclick="setBacktestPrompt('Buy NIFTY when SuperTrend is bullish and MACD crosses above signal between 09:30 and 14:45')"
+            class="px-3 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 transition-all">
+            ⚡ SuperTrend + MACD
+          </button>
+          <button onclick="setBacktestPrompt('Buy NIFTY when close crosses above lower Bollinger Band with 0.7% SL and 1.5% target')"
+            class="px-3 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/8 text-[#00D2D3] transition-all">
+            Bollinger Bounce
           </button>
         </div>
 
-        <!-- Strategy Input + Run & Deploy Buttons -->
-        <div class="flex flex-col sm:flex-row gap-3">
+        <!-- Strategy Input + Run, Save & Deploy Buttons -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
           <input type="text" id="backtest-input" value="Buy Nifty when 5-min candle crosses above 200 EMA with 1:2 risk-reward"
             class="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-[#0B72E7] transition-colors">
           <button onclick="executeBacktest()" id="btn-run-backtest"
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center justify-center space-x-2 whitespace-nowrap"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white transition-all duration-200 flex items-center justify-center space-x-1.5 whitespace-nowrap"
             style="background:linear-gradient(135deg,#0B72E7,#3395FF);box-shadow:0 4px 16px rgba(11,114,231,0.3);">
             <span>⚡</span><span>Execute Backtest</span>
           </button>
+          <button onclick="saveCurrentStrategy()" id="btn-save-strategy"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-300 border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 transition-all duration-200 flex items-center justify-center space-x-1 whitespace-nowrap">
+            <span>💾</span><span>Save</span>
+          </button>
           <button onclick="deployFromBacktest()" id="btn-deploy-paper"
             class="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#00D2D3] border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-200 flex items-center justify-center space-x-1.5 whitespace-nowrap">
-            <span>🚀</span><span>Deploy to Paper Trade →</span>
+            <span>🚀</span><span>Deploy to Paper →</span>
           </button>
         </div>
 
-        <!-- Custom OHLCV CSV Upload Bar -->
-        <div class="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Data Source Selector: Sample / Custom CSV / Upstox Multi-Day History -->
+        <div class="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div class="flex flex-wrap items-center gap-2">
-            <label for="backtest-csv-input"
+            <select id="backtest-source" onchange="onBacktestSourceChange()"
+              class="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              <option value="sample">📊 Sample NIFTY 5m (3,000 bars)</option>
+              <option value="upstox">🟢 Upstox Real NSE History</option>
+              <option value="csv">📂 Custom OHLCV CSV</option>
+            </select>
+
+            <div id="backtest-upstox-controls" class="hidden flex flex-wrap items-center gap-2">
+              <select id="backtest-upstox-symbol" class="bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 font-mono text-slate-200">
+                <option value="NIFTY 50">NIFTY 50</option>
+                <option value="BANKNIFTY">BANKNIFTY</option>
+                <option value="FINNIFTY">FINNIFTY</option>
+                <option value="SENSEX">SENSEX</option>
+              </select>
+              <select id="backtest-upstox-days" class="bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 font-mono text-slate-200">
+                <option value="7">Last 7d</option>
+                <option value="15" selected>Last 15d</option>
+                <option value="30">Last 30d</option>
+                <option value="60">Last 60d</option>
+              </select>
+              <select id="backtest-upstox-interval" class="bg-black/40 border border-white/10 rounded-lg px-2 py-1.5 font-mono text-slate-200">
+                <option value="5minute" selected>5m</option>
+                <option value="15minute">15m</option>
+                <option value="1minute">1m</option>
+                <option value="30minute">30m</option>
+              </select>
+            </div>
+
+            <label id="backtest-csv-label" for="backtest-csv-input"
               class="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 transition-all">
-              <span>📂</span><span>Upload Custom OHLCV CSV</span>
+              <span>📂</span><span>Choose CSV</span>
             </label>
             <input type="file" id="backtest-csv-input" accept=".csv,text/csv" class="hidden" onchange="handleBacktestCsvSelect(this)">
             <span id="backtest-csv-status" class="text-[11px] font-mono text-slate-400">Dataset: Sample NIFTY 5-min (3,000 candles)</span>
@@ -1228,6 +1268,31 @@
             class="hidden px-2.5 py-1 rounded-md text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-all">
             ✕ Use Sample Data
           </button>
+        </div>
+
+        <!-- Compiled Strategy AST Preview -->
+        <div id="compiled-rule-card" class="mt-3 p-3.5 rounded-xl bg-black/35 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="compiled-direction-badge" class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">LONG (BUY)</span>
+            <span id="compiled-conditions-text" class="font-mono text-[11px] text-slate-300">close crosses above ema_200</span>
+          </div>
+          <span id="compiled-meta-badge" class="text-[10px] font-mono text-slate-400">Compiler: Quant AST</span>
+        </div>
+      </div>
+
+      <!-- Saved Personal Strategies Library (SQLite) -->
+      <div class="razor-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h4 class="text-sm font-bold text-white">⭐ Saved Personal Strategies Library</h4>
+            <p class="text-[11px] text-slate-400">Persisted locally in SQLite • 1-click Backtest or Deploy to Live Paper Trade</p>
+          </div>
+          <span id="saved-strategies-count" class="text-[10px] font-mono text-[#3395FF] bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">0 Saved</span>
+        </div>
+        <div id="saved-strategies-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="md:col-span-2 p-3 rounded-xl bg-black/30 border border-white/5 text-center text-slate-500">
+            No strategies saved yet. Run any Long or Short strategy above and click "💾 Save".
+          </div>
         </div>
       </div>
 
@@ -1873,6 +1938,7 @@
     let selectedBacktestCsvFile = null;
     let latestBacktestTrades = [];
     let latestBacktestWinRate = null;
+    let latestBacktestResult = null;
     let liveMarketPrices = { 'NIFTY 50': 24150.0, 'BANKNIFTY': 51800.0, 'FINNIFTY': 23900.0, 'SENSEX': 79500.0 };
 
     // Tab Switching (Phase D/P3 active/inactive pill styles)
@@ -2393,10 +2459,33 @@
       executeBacktest();
     }
 
+    function onBacktestSourceChange() {
+      const src = document.getElementById('backtest-source').value;
+      const upxCtrl = document.getElementById('backtest-upstox-controls');
+      const statusEl = document.getElementById('backtest-csv-status');
+      if (src === 'upstox') {
+        upxCtrl.classList.remove('hidden');
+        statusEl.textContent = 'Dataset: Upstox API v2 Real NSE Historical Candles';
+      } else if (src === 'csv') {
+        upxCtrl.classList.add('hidden');
+        statusEl.textContent = selectedBacktestCsvFile
+          ? `Custom CSV: ${selectedBacktestCsvFile.name}`
+          : 'Choose an OHLCV CSV file to backtest';
+      } else {
+        upxCtrl.classList.add('hidden');
+        selectedBacktestCsvFile = null;
+        document.getElementById('btn-clear-csv').classList.add('hidden');
+        statusEl.textContent = 'Dataset: Sample NIFTY 5-min (3,000 candles)';
+      }
+    }
+
     function handleBacktestCsvSelect(input) {
       const file = input.files && input.files[0];
       if (!file) return;
       selectedBacktestCsvFile = file;
+      const srcSel = document.getElementById('backtest-source');
+      if (srcSel) srcSel.value = 'csv';
+      document.getElementById('backtest-upstox-controls').classList.add('hidden');
       document.getElementById('backtest-csv-status').textContent = `Custom CSV: ${file.name}`;
       document.getElementById('btn-clear-csv').classList.remove('hidden');
       executeBacktest();
@@ -2406,19 +2495,65 @@
       selectedBacktestCsvFile = null;
       const input = document.getElementById('backtest-csv-input');
       if (input) input.value = '';
+      const srcSel = document.getElementById('backtest-source');
+      if (srcSel) srcSel.value = 'sample';
+      document.getElementById('backtest-upstox-controls').classList.add('hidden');
       document.getElementById('backtest-csv-status').textContent = 'Dataset: Sample NIFTY 5-min (3,000 candles)';
       document.getElementById('btn-clear-csv').classList.add('hidden');
       executeBacktest();
     }
 
+    function renderCompiledRulePreview(data) {
+      const dirBadge = document.getElementById('compiled-direction-badge');
+      const condText = document.getElementById('compiled-conditions-text');
+      const metaBadge = document.getElementById('compiled-meta-badge');
+      if (!dirBadge || !data) return;
+
+      const dir = data.direction || 'BUY';
+      dirBadge.textContent = dir === 'SELL' ? 'SHORT (SELL)' : 'LONG (BUY)';
+      dirBadge.className = dir === 'SELL'
+        ? 'px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30'
+        : 'px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+
+      const rule = data.compiled_rule || {};
+      const conds = rule.conditions || [];
+      if (condText) {
+        condText.textContent = conds.length
+          ? conds.map(c => `${c.left} ${String(c.operator).replace(/_/g, ' ')} ${c.right}`).join('  AND  ')
+          : data.parsed_rule_summary;
+      }
+      if (metaBadge) {
+        const parts = [`Compiler: ${rule.compiler_source === 'gemini' ? 'Gemini AI' : 'Quant AST'}`];
+        if (rule.entry_start_time || rule.entry_end_time) {
+          parts.push(`Window: ${rule.entry_start_time || '09:15'}–${rule.entry_end_time || '15:15'}`);
+        }
+        if (rule.stop_loss_pct) parts.push(`SL ${rule.stop_loss_pct}%`);
+        if (rule.target_pct) parts.push(`Tgt ${rule.target_pct}%`);
+        metaBadge.textContent = parts.join(' · ');
+      }
+    }
+
     async function executeBacktest() {
       const prompt = document.getElementById('backtest-input').value.trim();
       const btn = document.getElementById('btn-run-backtest');
+      const src = (document.getElementById('backtest-source') && document.getElementById('backtest-source').value) || 'sample';
       btn.textContent = 'Simulating...';
 
       try {
         let res;
-        if (selectedBacktestCsvFile) {
+        if (src === 'upstox') {
+          res = await fetch('/api/v1/backtest/run-upstox', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt: prompt,
+              symbol: document.getElementById('backtest-upstox-symbol').value,
+              days: parseInt(document.getElementById('backtest-upstox-days').value, 10),
+              interval: document.getElementById('backtest-upstox-interval').value,
+              initial_capital: 500000.0
+            })
+          });
+        } else if (selectedBacktestCsvFile) {
           const formData = new FormData();
           formData.append('file', selectedBacktestCsvFile);
           formData.append('prompt', prompt);
@@ -2447,12 +2582,14 @@
         document.getElementById('chart-strategy-name').textContent = `${data.strategy_name} — Equity Curve`;
         document.getElementById('chart-rule-desc').textContent = data.parsed_rule_summary;
         const candleBadge = document.getElementById('backtest-candle-badge');
-        if (candleBadge) candleBadge.textContent = `${Number(data.total_candles_analyzed).toLocaleString('en-IN')} Candles Analyzed`;
+        if (candleBadge) candleBadge.textContent = `${Number(data.total_candles_analyzed).toLocaleString('en-IN')} Candles · ${data.data_source || 'sample'}`;
         const discEl = document.getElementById('backtest-disclaimer');
         if (discEl && data.disclaimer) discEl.lastElementChild.textContent = data.disclaimer;
 
+        latestBacktestResult = data;
         latestBacktestTrades = data.recent_trades || [];
         latestBacktestWinRate = data.win_rate_pct;
+        renderCompiledRulePreview(data);
         renderBacktestTrades(latestBacktestTrades);
         renderEquityChart(data.equity_curve);
       } catch (e) {
@@ -2460,6 +2597,128 @@
       } finally {
         btn.innerHTML = '<span>⚡</span><span>Execute Backtest</span>';
       }
+    }
+
+    async function refreshSavedStrategies() {
+      try {
+        const res = await fetch('/api/v1/backtest/strategies/saved');
+        if (!res.ok) return;
+        const items = await res.json();
+        renderSavedStrategies(items);
+      } catch (e) {}
+    }
+
+    function renderSavedStrategies(items) {
+      const container = document.getElementById('saved-strategies-list');
+      const countEl = document.getElementById('saved-strategies-count');
+      if (countEl) countEl.textContent = `${items.length} Saved`;
+      if (!container) return;
+      container.innerHTML = '';
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'md:col-span-2 p-3 rounded-xl bg-black/30 border border-white/5 text-center text-slate-500';
+        empty.textContent = 'No strategies saved yet. Run any Long or Short strategy above and click "💾 Save".';
+        container.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl bg-black/35 border border-white/10 flex flex-col justify-between gap-2';
+
+        const top = document.createElement('div');
+        const head = document.createElement('div');
+        head.className = 'flex items-center justify-between gap-2';
+        const title = document.createElement('span');
+        title.className = 'font-bold text-white truncate';
+        title.textContent = item.title;
+        const dirBadge = document.createElement('span');
+        dirBadge.className = item.direction === 'SELL'
+          ? 'px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30'
+          : 'px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        dirBadge.textContent = item.direction;
+        head.appendChild(title);
+        head.appendChild(dirBadge);
+
+        const promptEl = document.createElement('div');
+        promptEl.className = 'text-[11px] text-slate-400 mt-1 line-clamp-2';
+        promptEl.textContent = item.prompt;
+        top.appendChild(head);
+        top.appendChild(promptEl);
+
+        const foot = document.createElement('div');
+        foot.className = 'flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5';
+        const kpi = document.createElement('span');
+        kpi.className = 'text-[10px] font-mono text-cyan-300';
+        kpi.textContent = item.last_win_rate_pct !== null && item.last_win_rate_pct !== undefined
+          ? `WR ${item.last_win_rate_pct}% · Sharpe ${item.last_sharpe ?? '-'} · SL ${item.stop_loss_pct}%`
+          : `${item.symbol} · SL ${item.stop_loss_pct}% / Tgt ${item.target_pct}%`;
+
+        const btns = document.createElement('div');
+        btns.className = 'flex items-center gap-1.5';
+        const runBtn = document.createElement('button');
+        runBtn.type = 'button';
+        runBtn.className = 'px-2 py-1 rounded text-[10px] font-semibold bg-[#0B72E7]/20 text-[#3395FF] hover:bg-[#0B72E7]/30';
+        runBtn.textContent = '▶ Run';
+        runBtn.onclick = () => setBacktestPrompt(item.prompt);
+
+        const depBtn = document.createElement('button');
+        depBtn.type = 'button';
+        depBtn.className = 'px-2 py-1 rounded text-[10px] font-semibold bg-cyan-500/15 text-[#00D2D3] hover:bg-cyan-500/25';
+        depBtn.textContent = '🚀 Paper';
+        depBtn.onclick = () => {
+          document.getElementById('backtest-input').value = item.prompt;
+          latestBacktestWinRate = item.last_win_rate_pct;
+          deployFromBacktest();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'px-2 py-1 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 hover:bg-rose-500/25';
+        delBtn.textContent = '✕';
+        delBtn.onclick = () => deleteSavedStrategy(item.strategy_id);
+
+        btns.appendChild(runBtn);
+        btns.appendChild(depBtn);
+        btns.appendChild(delBtn);
+        foot.appendChild(kpi);
+        foot.appendChild(btns);
+
+        card.appendChild(top);
+        card.appendChild(foot);
+        container.appendChild(card);
+      });
+    }
+
+    async function saveCurrentStrategy() {
+      const promptText = document.getElementById('backtest-input').value.trim();
+      if (!promptText) return;
+      const defaultTitle = (latestBacktestResult && latestBacktestResult.strategy_name) || 'My Custom Strategy';
+      const title = prompt('Name this strategy for your local library:', defaultTitle);
+      if (!title || !title.trim()) return;
+
+      const payload = {
+        title: title.trim(),
+        prompt: promptText,
+        symbol: (latestBacktestResult && latestBacktestResult.symbol) || 'NIFTY 50',
+        stop_loss_pct: (latestBacktestResult && latestBacktestResult.compiled_rule && latestBacktestResult.compiled_rule.stop_loss_pct) || 0.8,
+        target_pct: (latestBacktestResult && latestBacktestResult.compiled_rule && latestBacktestResult.compiled_rule.target_pct) || 1.6,
+        last_win_rate_pct: latestBacktestResult ? latestBacktestResult.win_rate_pct : null,
+        last_sharpe: latestBacktestResult ? latestBacktestResult.sharpe_ratio : null,
+        last_return_pct: latestBacktestResult ? latestBacktestResult.total_return_pct : null
+      };
+      const res = await fetch('/api/v1/backtest/strategies/saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        await refreshSavedStrategies();
+      }
+    }
+
+    async function deleteSavedStrategy(strategyId) {
+      await fetch(`/api/v1/backtest/strategies/saved/${strategyId}`, { method: 'DELETE' });
+      await refreshSavedStrategies();
     }
 
     function renderBacktestTrades(trades) {
@@ -2888,10 +3147,16 @@
         const badge = document.createElement('span');
         badge.className = `px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${statusCls}`;
         badge.textContent = s.status;
+        const dirBadge = document.createElement('span');
+        dirBadge.className = s.direction === 'SELL'
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        dirBadge.textContent = s.direction === 'SELL' ? 'SHORT' : 'LONG';
         const nameEl = document.createElement('span');
         nameEl.className = 'font-bold text-white text-xs';
         nameEl.textContent = `${s.name} (${s.symbol} · ${s.timeframe_seconds}s)`;
         titleRow.appendChild(badge);
+        titleRow.appendChild(dirBadge);
         titleRow.appendChild(nameEl);
 
         const sigEl = document.createElement('div');
@@ -2902,7 +3167,8 @@
         const indEl = document.createElement('div');
         indEl.className = 'text-[10px] font-mono text-cyan-300/90 flex flex-wrap gap-3';
         if (ind.close !== undefined) {
-          indEl.textContent = `Spot: ${ind.close} | EMA20: ${ind.ema_20} | EMA50: ${ind.ema_50} | EMA200: ${ind.ema_200} | RSI14: ${ind.rsi_14}`;
+          const stDir = ind.supertrend_dir > 0 ? '▲' : '▼';
+          indEl.textContent = `Spot: ${ind.close} | VWAP: ${ind.vwap ?? '-'} | ST: ${ind.supertrend ?? '-'}${stDir} | EMA20: ${ind.ema_20} | RSI14: ${ind.rsi_14} | MACD: ${ind.macd ?? '-'}`;
         }
 
         left.appendChild(titleRow);
@@ -3358,6 +3624,7 @@
       refreshScorecard();
       refreshStreamStatus();
       refreshPaperPortfolio();
+      refreshSavedStrategies();
       setInterval(refreshScorecard, 10000);
       setInterval(refreshStreamStatus, 10000);
 

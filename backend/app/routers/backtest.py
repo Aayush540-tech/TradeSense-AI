@@ -1,20 +1,33 @@
 import logging
 from typing import List
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from app.services.backtest_service import backtest_engine
-from app.schemas.backtest import BacktestRequest, BacktestResult, SampleStrategy
+from app.schemas.backtest import (
+    BacktestRequest,
+    BacktestResult,
+    CompileStrategyRequest,
+    SampleStrategy,
+    SavedStrategyItem,
+    SaveStrategyRequest,
+    UpstoxBacktestRequest,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/backtest", tags=["Conversational No-Code Backtesting"])
 
 
+@router.post("/compile")
+async def compile_strategy_prompt(request: CompileStrategyRequest):
+    """Compiles a natural-language strategy prompt into a validated Long/Short multi-indicator rule AST."""
+    return backtest_engine.compile_prompt(request.prompt).model_dump()
+
+
 @router.post("/run", response_model=BacktestResult)
 async def run_conversational_backtest(request: BacktestRequest):
     """
-    Translates a natural language strategy prompt (e.g. 'Buy Nifty when 5-min crosses 200 EMA')
-    into quantitative rules, simulates execution on historical 5-minute candlestick data,
-    and returns Win Rate, Max Drawdown, Sharpe Ratio, and Equity Curve data for charting.
+    Translates a natural language strategy prompt (Long or Short, compound AND rules across
+    EMA/VWAP/SuperTrend/MACD/Bollinger/RSI) into quantitative rules and runs a historical backtest.
     """
     return backtest_engine.run_backtest(request)
 
@@ -31,7 +44,7 @@ async def run_backtest_with_custom_csv(
 ):
     """
     Runs the conversational backtesting engine on a user-uploaded OHLCV CSV file
-    (auto-computes EMA 20/50/200 and RSI 14 if not present).
+    (auto-computes EMA, VWAP, SuperTrend, MACD, Bollinger Bands, and RSI 14).
     """
     content = await file.read()
     req = BacktestRequest(
@@ -48,10 +61,51 @@ async def run_backtest_with_custom_csv(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.post("/run-upstox", response_model=BacktestResult)
+async def run_backtest_with_upstox_history(request: UpstoxBacktestRequest):
+    """
+    Fetches real multi-day intraday historical candles directly from Upstox API v2
+    and executes the compiled Long/Short strategy over real NSE market data.
+    """
+    try:
+        return await backtest_engine.run_backtest_from_upstox(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Upstox historical fetch failed: {exc}")
+
+
 @router.get("/strategies/sample", response_model=List[SampleStrategy])
 async def get_sample_backtest_strategies():
-    """
-    Returns popular pre-configured Indian market strategies for one-click testing in the frontend.
-    """
+    """Returns popular pre-configured Indian market strategies (Long, Short & Multi-Indicator)."""
     return backtest_engine.get_sample_strategies()
+
+
+@router.get("/strategies/saved", response_model=List[SavedStrategyItem])
+async def list_saved_strategies(
+    user_id: str = Query("trader_default", description="Trader ID")
+):
+    """Returns personally saved strategies from local SQLite."""
+    return backtest_engine.list_saved_strategies(user_id=user_id)
+
+
+@router.post("/strategies/saved", response_model=SavedStrategyItem)
+async def save_personal_strategy(
+    request: SaveStrategyRequest,
+    user_id: str = Query("trader_default", description="Trader ID")
+):
+    """Saves a compiled personal strategy (with latest backtest metrics) to local SQLite."""
+    return backtest_engine.save_strategy(request, user_id=user_id)
+
+
+@router.delete("/strategies/saved/{strategy_id}")
+async def delete_personal_strategy(
+    strategy_id: str,
+    user_id: str = Query("trader_default", description="Trader ID")
+):
+    """Deletes a saved strategy from the local library."""
+    deleted = backtest_engine.delete_saved_strategy(strategy_id, user_id=user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Saved strategy '{strategy_id}' not found.")
+    return {"status": "deleted", "strategy_id": strategy_id}
 

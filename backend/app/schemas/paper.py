@@ -105,6 +105,7 @@ class PaperStrategyRequest(BaseModel):
 class PaperStrategyState(BaseModel):
     strategy_id: str
     name: str
+    direction: Literal["BUY", "SELL"] = "BUY"
     prompt: str
     parsed_rule_summary: str
     symbol: str

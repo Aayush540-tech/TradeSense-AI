@@ -182,6 +182,26 @@ class LocalDatabase:
                         user_email TEXT,
                         updated_at TEXT NOT NULL
                     );
+
+                    CREATE TABLE IF NOT EXISTS saved_strategies (
+                        strategy_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        prompt TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        direction TEXT NOT NULL,
+                        compiled_json TEXT NOT NULL,
+                        stop_loss_pct REAL NOT NULL,
+                        target_pct REAL NOT NULL,
+                        trailing_sl_pct REAL,
+                        last_win_rate_pct REAL,
+                        last_sharpe REAL,
+                        last_return_pct REAL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_saved_strategies_user
+                        ON saved_strategies (user_id, updated_at);
                     """
                 )
             self._initialized = True
@@ -689,6 +709,82 @@ class LocalDatabase:
         with self._lock:
             with self._connect() as conn:
                 conn.execute("DELETE FROM broker_tokens WHERE provider = ?", (provider.lower(),))
+
+    # ---------------- Saved Personal Strategies Library ----------------
+
+    def upsert_saved_strategy(self, user_id: str, item: Dict[str, Any]):
+        self._ensure_init()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO saved_strategies (
+                        strategy_id, user_id, title, prompt, symbol, direction,
+                        compiled_json, stop_loss_pct, target_pct, trailing_sl_pct,
+                        last_win_rate_pct, last_sharpe, last_return_pct,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(strategy_id) DO UPDATE SET
+                        title = excluded.title,
+                        prompt = excluded.prompt,
+                        symbol = excluded.symbol,
+                        direction = excluded.direction,
+                        compiled_json = excluded.compiled_json,
+                        stop_loss_pct = excluded.stop_loss_pct,
+                        target_pct = excluded.target_pct,
+                        trailing_sl_pct = excluded.trailing_sl_pct,
+                        last_win_rate_pct = excluded.last_win_rate_pct,
+                        last_sharpe = excluded.last_sharpe,
+                        last_return_pct = excluded.last_return_pct,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        item["strategy_id"],
+                        user_id,
+                        item["title"],
+                        item["prompt"],
+                        item["symbol"],
+                        item.get("direction", "BUY"),
+                        item["compiled_json"],
+                        item["stop_loss_pct"],
+                        item["target_pct"],
+                        item.get("trailing_sl_pct"),
+                        item.get("last_win_rate_pct"),
+                        item.get("last_sharpe"),
+                        item.get("last_return_pct"),
+                        item.get("created_at") or now_iso,
+                        now_iso,
+                    ),
+                )
+
+    def load_saved_strategies(self, user_id: str) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT strategy_id, title, prompt, symbol, direction,
+                           compiled_json, stop_loss_pct, target_pct, trailing_sl_pct,
+                           last_win_rate_pct, last_sharpe, last_return_pct,
+                           created_at, updated_at
+                    FROM saved_strategies
+                    WHERE user_id = ?
+                    ORDER BY updated_at DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                return [dict(r) for r in rows]
+
+    def delete_saved_strategy(self, user_id: str, strategy_id: str) -> bool:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "DELETE FROM saved_strategies WHERE user_id = ? AND strategy_id = ?",
+                    (user_id, strategy_id),
+                )
+                return cur.rowcount > 0
 
 
 local_db = LocalDatabase()

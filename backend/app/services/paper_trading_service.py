@@ -27,6 +27,12 @@ from app.services.backtest_service import backtest_engine
 from app.services.market_feed import market_feed
 from app.services.notification_service import notification_service
 from app.services.risk_engine import risk_engine
+from app.services.strategy_compiler import (
+    CompiledStrategyRule,
+    compile_strategy,
+    compute_latest_bar_indicators,
+    evaluate_compiled_conditions,
+)
 from app.services.upstox_service import upstox_client
 
 logger = logging.getLogger(__name__)
@@ -158,46 +164,13 @@ class LiveCandleAggregator:
         return len(bars)
 
     def _recompute_indicators(self, key: Tuple[str, int]) -> Dict[str, float]:
-        closes = [b["close"] for b in self._bars[key]]
+        bars = list(self._bars[key])
         cur = self._current_bar.get(key)
         if cur:
-            closes.append(cur["close"])
-        if not closes:
+            bars.append(cur)
+        if not bars:
             return {}
-
-        def _ema(values: List[float], span: int) -> float:
-            alpha = 2.0 / (span + 1.0)
-            ema_val = values[0]
-            for v in values[1:]:
-                ema_val = alpha * v + (1.0 - alpha) * ema_val
-            return round(ema_val, 2)
-
-        ema_20 = _ema(closes[-60:], 20)
-        ema_50 = _ema(closes[-120:], 50)
-        ema_200 = _ema(closes, 200)
-
-        # RSI 14
-        window = closes[-15:]
-        if len(window) >= 2:
-            gains = [max(0.0, window[i] - window[i - 1]) for i in range(1, len(window))]
-            losses = [max(0.0, window[i - 1] - window[i]) for i in range(1, len(window))]
-            avg_gain = sum(gains) / len(gains)
-            avg_loss = sum(losses) / len(losses)
-            if avg_loss == 0:
-                rsi_14 = 100.0 if avg_gain > 0 else 50.0
-            else:
-                rs = avg_gain / avg_loss
-                rsi_14 = round(100.0 - (100.0 / (1.0 + rs)), 2)
-        else:
-            rsi_14 = 50.0
-
-        ind = {
-            "close": round(closes[-1], 2),
-            "ema_20": ema_20,
-            "ema_50": ema_50,
-            "ema_200": ema_200,
-            "rsi_14": rsi_14,
-        }
+        ind = compute_latest_bar_indicators(bars)
         self._latest_indicators[key] = ind
         return ind
 
@@ -219,7 +192,7 @@ class PaperTradingEngine:
         self.pending_orders: Dict[str, List[PaperPendingOrder]] = {}
         self.closed_trades: Dict[str, List[PaperTradeRecord]] = {}
         self.strategies: Dict[str, List[PaperStrategyState]] = {}
-        self._strategy_rules: Dict[str, dict] = {}
+        self._strategy_rules: Dict[str, CompiledStrategyRule] = {}
         self._position_feed_risk: Dict[str, bool] = {}
 
         self.latest_prices: Dict[str, float] = dict(DEFAULT_PRICES)
@@ -295,12 +268,14 @@ class PaperTradingEngine:
                 live_trades = row.get("live_trades", 0)
                 wins = row.get("winning_trades", 0)
                 win_rate = round((wins / live_trades) * 100, 1) if live_trades > 0 else 0.0
+                compiled = compile_strategy(row["prompt"], allow_llm=False)
                 s = PaperStrategyState(
                     **row,
+                    direction=compiled.direction,
                     win_rate_pct=win_rate,
                     latest_indicators=self.candle_agg.get_indicators(row["symbol"], row["timeframe_seconds"]),
                 )
-                self._strategy_rules[s.strategy_id] = backtest_engine.parse_natural_language_strategy(s.prompt)
+                self._strategy_rules[s.strategy_id] = compiled
                 loaded_strats.append(s)
             self.strategies[user_id] = loaded_strats
         else:
@@ -592,9 +567,9 @@ class PaperTradingEngine:
 
     async def start_strategy(self, req: PaperStrategyRequest, user_id: str = "trader_default") -> PaperStrategyState:
         self._ensure_loaded(user_id)
-        rules = backtest_engine.parse_natural_language_strategy(req.prompt)
+        compiled = compile_strategy(req.prompt)
         ref_price = self._get_reference_price(req.symbol)
-        # If Upstox live feed is connected, warm up EMA/RSI from real intraday NSE candles
+        # If Upstox live feed is connected, warm up EMA/VWAP/SuperTrend/RSI from real intraday NSE candles
         if upstox_client.is_authenticated and market_feed.active_provider == "upstox":
             try:
                 hist = await upstox_client.fetch_intraday_candles(req.symbol, interval="1minute")
@@ -606,27 +581,32 @@ class PaperTradingEngine:
         self.candle_agg.update(req.symbol, req.timeframe_seconds, ref_price)
         indicators = self.candle_agg.get_indicators(req.symbol, req.timeframe_seconds)
 
+        sl_pct = compiled.stop_loss_pct if compiled.stop_loss_pct is not None else req.stop_loss_pct
+        tgt_pct = compiled.target_pct if compiled.target_pct is not None else req.target_pct
+        tsl_pct = compiled.trailing_sl_pct if compiled.trailing_sl_pct is not None else req.trailing_sl_pct
+
         strat = PaperStrategyState(
             strategy_id=f"pstrat_{uuid.uuid4().hex[:8]}",
-            name=rules["name"],
+            name=compiled.name,
+            direction=compiled.direction,
             prompt=req.prompt,
-            parsed_rule_summary=rules["description"],
+            parsed_rule_summary=compiled.description,
             symbol=req.symbol,
             timeframe_seconds=req.timeframe_seconds,
             status="RUNNING",
             capital_allocation=req.capital_allocation,
             risk_per_trade_pct=req.risk_per_trade_pct,
-            stop_loss_pct=req.stop_loss_pct,
-            target_pct=req.target_pct,
-            trailing_sl_pct=req.trailing_sl_pct,
+            stop_loss_pct=sl_pct,
+            target_pct=tgt_pct,
+            trailing_sl_pct=tsl_pct,
             slippage_pct=req.slippage_pct,
             auto_square_off_ist=req.auto_square_off_ist,
             backtest_win_rate_pct=req.backtest_win_rate_pct,
             latest_indicators=indicators,
-            last_signal="LIVE — Scanning ticks for entry signal",
+            last_signal=f"LIVE ({compiled.direction}) — Scanning ticks for entry signal",
             started_at=datetime.now(timezone.utc).isoformat(),
         )
-        self._strategy_rules[strat.strategy_id] = rules
+        self._strategy_rules[strat.strategy_id] = compiled
         self.strategies[user_id].insert(0, strat)
         local_db.upsert_paper_strategy(user_id, strat.model_dump())
         await self._broadcast_update(user_id, force=True)
@@ -789,20 +769,29 @@ class PaperTradingEngine:
                     if already_open or not prev_ind or not curr_ind:
                         continue
 
-                    # Evaluate signal on candle close (or live crossover)
-                    rules = self._strategy_rules.get(strat.strategy_id) or backtest_engine.parse_natural_language_strategy(strat.prompt)
-                    if self._evaluate_strategy_signal(rules, prev_ind, curr_ind, candle_closed):
+                    # Evaluate compiled Long/Short multi-indicator rule on live ticks
+                    compiled = self._strategy_rules.get(strat.strategy_id) or compile_strategy(strat.prompt, allow_llm=False)
+                    ist_hhmm = ist_now.strftime("%H:%M")
+                    if evaluate_compiled_conditions(
+                        rule=compiled,
+                        prev_ind=prev_ind,
+                        curr_ind=curr_ind,
+                        timestamp_str=ist_hhmm,
+                        require_candle_close_for_level_only=True,
+                        candle_closed=candle_closed,
+                    ):
                         risk_amt = strat.capital_allocation * (strat.risk_per_trade_pct / 100.0)
                         sl_dist = max(tick.ltp * (strat.stop_loss_pct / 100.0), 1.0)
                         qty_by_risk = max(1, int(risk_amt / sl_dist))
                         # Cap qty so margin stays within strategy's capital allocation
                         max_qty_by_alloc = max(1, int(strat.capital_allocation / max(tick.ltp * INTRADAY_MARGIN_FACTOR, 1.0)))
                         qty = min(qty_by_risk, max_qty_by_alloc)
+                        side = compiled.direction
                         try:
                             pos = self._open_position(
                                 user_id=user_id,
                                 symbol=strat.symbol,
-                                side="BUY",
+                                side=side,
                                 quantity=qty,
                                 ref_price=tick.ltp,
                                 stop_loss_pct=strat.stop_loss_pct,
@@ -813,11 +802,11 @@ class PaperTradingEngine:
                                 strategy_id=strat.strategy_id,
                                 feed_risk_guardian=False,
                             )
-                            strat.last_signal = f"ENTRY BUY {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})"
+                            strat.last_signal = f"ENTRY {side} {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})"
                             local_db.upsert_paper_strategy(user_id, strat.model_dump())
                             await notification_service.notify(
                                 title=f"Paper Bot Entry: {strat.symbol}",
-                                message=f"{strat.name} BUY {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})",
+                                message=f"{strat.name} {side} {qty} @ ₹{pos.entry_price:.2f} (SL ₹{pos.stop_loss_price} / Tgt ₹{pos.target_price})",
                                 subtitle="Live Paper Trading",
                             )
                             await self._broadcast_update(user_id, force=True)
@@ -826,35 +815,6 @@ class PaperTradingEngine:
 
             if had_activity:
                 await self._broadcast_update(user_id, force=False)
-
-    @staticmethod
-    def _evaluate_strategy_signal(
-        rules: dict,
-        prev_ind: Dict[str, float],
-        curr_ind: Dict[str, float],
-        candle_closed: bool,
-    ) -> bool:
-        fast_key = rules.get("fast_ind", "close")
-        slow_key = rules.get("slow_ind", "ema_200")
-        cond = rules.get("condition", "crosses_above")
-
-        prev_fast = prev_ind.get(fast_key)
-        curr_fast = curr_ind.get(fast_key)
-        if prev_fast is None or curr_fast is None:
-            return False
-
-        if isinstance(slow_key, (int, float)):
-            prev_slow = float(slow_key)
-            curr_slow = float(slow_key)
-        else:
-            prev_slow = prev_ind.get(slow_key)
-            curr_slow = curr_ind.get(slow_key)
-            if prev_slow is None or curr_slow is None:
-                return False
-
-        if cond == "greater_than":
-            return candle_closed and (curr_fast > curr_slow)
-        return (prev_fast <= prev_slow) and (curr_fast > curr_slow)
 
     # ---------------- Portfolio Summary, Reset & CSV Export ----------------
 

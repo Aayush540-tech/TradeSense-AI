@@ -51,6 +51,11 @@ async def test_root_serves_html_dashboard():
         assert "btn-upstox-oauth" in content
         assert "btn-feed-upstox" in content
         assert "chk-macos-notify" in content
+        # Phase P5 AI Strategy Compiler & Saved Library UI checks
+        assert "backtest-source" in content
+        assert "compiled-rule-card" in content
+        assert "btn-save-strategy" in content
+        assert "saved-strategies-list" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

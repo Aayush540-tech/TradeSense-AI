@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import logging
 from typing import Any, Dict, List, Optional, Set
 from urllib.parse import quote, urlencode
@@ -356,8 +356,82 @@ class UpstoxClient:
                     "high": float(c[2]),
                     "low": float(c[3]),
                     "close": float(c[4]),
+                    "volume": int(c[5]) if len(c) >= 6 and c[5] is not None else 0,
                 })
         return parsed
+
+    async def fetch_historical_candles(
+        self,
+        symbol: str = "NIFTY 50",
+        interval: str = "5minute",
+        days: int = 15,
+    ) -> List[dict]:
+        """
+        Fetches multi-day historical OHLCV candles from Upstox API v2 for real-data backtesting.
+        Supports 1minute, 5minute (resampled from 1minute), 15minute (resampled), and 30minute.
+        """
+        inst_key = UPSTOX_INDEX_KEYS.get(symbol)
+        if not inst_key:
+            raise ValueError(f"Unsupported symbol '{symbol}'. Choose one of: {', '.join(UPSTOX_INDEX_KEYS.keys())}")
+
+        api_interval = "30minute" if interval == "30minute" else "1minute"
+        to_date = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")
+        from_date = (datetime.now(timezone(timedelta(hours=5, minutes=30))) - timedelta(days=days)).strftime("%Y-%m-%d")
+
+        encoded_key = quote(inst_key, safe="")
+        url = f"{UPSTOX_BASE_URL}/historical-candle/{encoded_key}/{api_interval}/{to_date}/{from_date}"
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.get(url, headers=self._auth_headers())
+            if resp.status_code != 200:
+                raise RuntimeError(f"Upstox historical candles error ({resp.status_code}): {resp.text[:250]}")
+            raw_candles = (resp.json().get("data") or {}).get("candles") or []
+
+        parsed = []
+        for c in reversed(raw_candles):
+            if len(c) >= 5:
+                parsed.append({
+                    "timestamp": str(c[0]),
+                    "open": float(c[1]),
+                    "high": float(c[2]),
+                    "low": float(c[3]),
+                    "close": float(c[4]),
+                    "volume": int(c[5]) if len(c) >= 6 and c[5] is not None else 0,
+                })
+
+        if not parsed:
+            raise ValueError(f"Upstox returned no historical candles for {symbol} ({from_date} to {to_date}).")
+
+        if interval in ("5minute", "15minute"):
+            parsed = self.resample_candles(parsed, minutes=5 if interval == "5minute" else 15)
+        return parsed
+
+    @staticmethod
+    def resample_candles(candles: List[dict], minutes: int = 5) -> List[dict]:
+        """Resamples 1-minute OHLCV candles cleanly into N-minute OHLCV bars."""
+        import pandas as pd
+
+        df = pd.DataFrame(candles)
+        df["dt"] = pd.to_datetime(df["timestamp"], errors="coerce")
+        df = df.dropna(subset=["dt"]).set_index("dt").sort_index()
+        agg = df.resample(f"{minutes}min").agg({
+            "open": "first",
+            "high": "max",
+            "low": "min",
+            "close": "last",
+            "volume": "sum",
+        }).dropna(subset=["open", "high", "low", "close"])
+
+        return [
+            {
+                "timestamp": idx.isoformat(),
+                "open": round(float(r["open"]), 2),
+                "high": round(float(r["high"]), 2),
+                "low": round(float(r["low"]), 2),
+                "close": round(float(r["close"]), 2),
+                "volume": int(r["volume"]),
+            }
+            for idx, r in agg.iterrows()
+        ]
 
     async def fetch_completed_orders(self) -> List[TradeOrder]:
         """

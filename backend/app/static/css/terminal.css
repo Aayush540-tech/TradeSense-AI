@@ -1,0 +1,293 @@
+/* TradeSense AI — Obsidian Institutional Terminal Design System (Phases U1–U5) */
+
+:root {
+  --bg-canvas: #090b10;
+  --bg-surface: #10131a;
+  --bg-elevated: #161b26;
+  --bg-hover: #1c2333;
+  --bg-input: #0b0e14;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.12);
+  --profit: #22c55e;
+  --profit-soft: rgba(34, 197, 94, 0.12);
+  --loss: #ef4444;
+  --loss-soft: rgba(239, 68, 68, 0.12);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --cyan: #06b6d4;
+  --sidebar-width: 224px;
+  --topbar-height: 48px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  padding: 0;
+}
+
+.font-mono,
+.num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surface primitives */
+.ts-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.ts-panel-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.ts-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: 7px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ts-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+
+.ts-btn-primary {
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 7px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.ts-btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.ts-btn-ghost {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ts-btn-ghost:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* App Shell: Fixed Sidebar + 48px Sticky Top Ribbon */
+.ts-topbar {
+  height: var(--topbar-height);
+  background-color: rgba(10, 12, 18, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ts-sidebar {
+  width: var(--sidebar-width);
+  background-color: #0c0f16;
+  border-right: 1px solid var(--border-subtle);
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.sidebar-collapsed .ts-sidebar {
+  width: 64px;
+}
+
+body.sidebar-collapsed .sidebar-label {
+  display: none;
+}
+
+body.sidebar-collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Navigation item states */
+.tab-btn-active {
+  background-color: var(--accent-soft);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+.tab-btn-inactive {
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+}
+
+.tab-btn-inactive:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+/* Underline sub-tabs (Blotter / Risk / Options) */
+.subtab-active {
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--accent);
+}
+
+.subtab-inactive {
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+.subtab-inactive:hover {
+  color: var(--text-secondary);
+}
+
+/* Segmented controls (BUY/SELL, Order/Strategy) */
+.seg-buy-active {
+  background-color: var(--profit);
+  color: #04130a;
+  font-weight: 700;
+}
+
+.seg-sell-active {
+  background-color: var(--loss);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Subtle tick flash */
+@keyframes tick-up {
+  0% { background-color: rgba(34, 197, 94, 0.22); }
+  100% { background-color: transparent; }
+}
+@keyframes tick-down {
+  0% { background-color: rgba(239, 68, 68, 0.22); }
+  100% { background-color: transparent; }
+}
+.flash-green { animation: tick-up 0.45s ease-out; }
+.flash-red { animation: tick-down 0.45s ease-out; }
+
+/* High-density compact mode */
+body.density-compact .ts-panel {
+  border-radius: 8px;
+}
+body.density-compact table td,
+body.density-compact table th {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+/* Option Chain ITM tinting */
+.itm-call {
+  background-color: rgba(34, 197, 94, 0.04);
+}
+.itm-put {
+  background-color: rgba(239, 68, 68, 0.04);
+}
+
+/* AI Copilot formatted markdown prose */
+.md-prose h3,
+.md-prose h4 {
+  color: #f8fafc;
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-top: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+.md-prose h3:first-child,
+.md-prose h4:first-child {
+  margin-top: 0;
+}
+.md-prose p {
+  margin-bottom: 0.5rem;
+  line-height: 1.6;
+}
+.md-prose ul {
+  list-style-type: disc;
+  padding-left: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.md-prose li {
+  margin-bottom: 0.25rem;
+  line-height: 1.55;
+}
+.md-prose code {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #93c5fd;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+.md-prose hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0.75rem 0;
+}
+.md-prose strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+.md-prose em {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.ts-skeleton {
+  background: linear-gradient(90deg, #121620 25%, #1a2130 50%, #121620 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+/* Toast animations */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ts-toast {
+  animation: toast-in 0.18s ease-out forwards;
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Responsive mobile bottom bar spacing */
+@media (max-width: 767px) {
+  .ts-main-scroll {
+    padding-bottom: 72px;
+  }
+}

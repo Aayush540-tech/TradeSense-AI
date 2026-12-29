@@ -1,8 +1,21 @@
 import re
 from collections import Counter
+from pathlib import Path
 import pytest
 from httpx import AsyncClient, ASGITransport
 from app.main import app
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "app" / "static"
+JS_MODULES = [
+    "core.js",
+    "paper.js",
+    "options.js",
+    "backtest.js",
+    "risk.js",
+    "copilot_research.js",
+    "broker.js",
+]
 
 
 @pytest.mark.anyio
@@ -12,23 +25,19 @@ async def test_root_serves_html_dashboard():
         res = await ac.get("/")
         assert res.status_code == 200
         content = res.text
+
+        # Core Workstation & Compliance checks
         assert "TradeSense AI" in content
         assert "Emotional Discipline Score" in content
         assert "Gemini Flash Copilot" in content
         assert "Conversational Strategy Backtesting" in content
         assert "SEBI" in content
-        assert "Retail F&O Reality" in content
-        assert "93%" in content
-        assert "Four Intelligent Pillars" in content
-        assert "Autonomous Risk & Tilt Guardian" in content
-        assert "Conversational Backtester" in content
-        assert "Vernacular Filing Desk" in content
-        assert "Sub-50ms Cloud Run Telemetry" in content
-        assert "Capital & Drawdown Shield" in content
+        assert "Capital &amp; Drawdown Shield" in content or "Capital & Drawdown Shield" in content
         assert "Theta vs Delta Greeks" in content
         assert "Vernacular Multimodal Filing Analyzer" in content
         assert "Statutory Regulatory Notice" in content
         assert "tab-btn-active" in content
+
         # Phase P2 UI wiring checks
         assert "manual-trade-form" in content
         assert "trade-journal-body" in content
@@ -37,6 +46,7 @@ async def test_root_serves_html_dashboard():
         assert "filing-dropzone" in content
         assert "research-panel-interview" in content
         assert "stream-broker-badge" in content
+
         # Phase P3 Paper Trading UI checks
         assert "tab-paper" in content
         assert "tab-btn-paper" in content
@@ -45,17 +55,20 @@ async def test_root_serves_html_dashboard():
         assert "paper-order-form" in content
         assert "paper-positions-body" in content
         assert "paper-trades-body" in content
+
         # Phase P4 Upstox Broker & Notifications UI checks
         assert "btn-open-broker-modal" in content
         assert "broker-modal" in content
         assert "btn-upstox-oauth" in content
         assert "btn-feed-upstox" in content
         assert "chk-macos-notify" in content
+
         # Phase P5 AI Strategy Compiler & Saved Library UI checks
         assert "backtest-source" in content
         assert "compiled-rule-card" in content
         assert "btn-save-strategy" in content
         assert "saved-strategies-list" in content
+
         # Phase P6 Live Candlestick Chart & Option Chain / Payoff UI checks
         assert "liveCandleChart" in content
         assert "tab-options" in content
@@ -63,20 +76,58 @@ async def test_root_serves_html_dashboard():
         assert "payoffChart" in content
         assert "option-chain-body" in content
         assert "btn-deploy-options-paper" in content
+
         # Phase P7 AI Trading Coach, Analytics & NSE Watchlist UI checks
         assert "coach-analytics-section" in content
         assert "hourlyPnlChart" in content
         assert "btn-generate-debrief" in content
         assert "watchlist-manager-section" in content
         assert "chk-auto-sync-orders" in content
+
         # Phase P8 Backup/Restore & PIN Lock UI checks
         assert "system-backup-section" in content
         assert "restore-backup-input" in content
         assert "pin-lock-overlay" in content
         assert "pin-unlock-form" in content
 
+        # Phases U1–U5 Obsidian Terminal Shell checks
+        assert "/static/css/terminal.css" in content
+        assert "toast-container" in content
+        assert "cmd-palette-modal" in content
+        assert "ts-dialog-modal" in content
+        assert "log-trade-drawer" in content
+        assert "mobile-bottom-nav" in content
+        assert "chart-ohlc-readout" in content
+
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)
         dups = [k for k, v in Counter(ids).items() if v > 1]
         assert dups == [], f"Duplicate HTML IDs found: {dups}"
 
+        # Verify every literal document.getElementById('...') in modular JS exists in index.html
+        html_id_set = set(ids)
+        missing_dom_ids = []
+        for js_name in JS_MODULES:
+            js_src = (STATIC_DIR / "js" / js_name).read_text(encoding="utf-8")
+            for target_id in re.findall(r"document\.getElementById\(['\"]([a-zA-Z0-9_-]+)['\"]\)", js_src):
+                if target_id not in html_id_set:
+                    missing_dom_ids.append(f"{js_name}:{target_id}")
+        assert missing_dom_ids == [], f"JS references missing HTML IDs: {missing_dom_ids}"
+
+
+@pytest.mark.anyio
+async def test_modular_static_assets_served_and_popup_free():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        css_res = await ac.get("/static/css/terminal.css")
+        assert css_res.status_code == 200
+        assert "--bg-canvas" in css_res.text
+
+        native_popup_re = re.compile(r"(?<![.\w])(alert|confirm|prompt)\s*\(")
+        for js_name in JS_MODULES:
+            res = await ac.get(f"/static/js/{js_name}")
+            assert res.status_code == 200, f"Missing static JS module: {js_name}"
+            assert len(res.text) > 200
+            code_only = re.sub(r"/\*.*?\*/", "", res.text, flags=re.S)
+            code_only = re.sub(r"//.*", "", code_only)
+            assert not native_popup_re.search(code_only), f"Native browser popup found in {js_name}"

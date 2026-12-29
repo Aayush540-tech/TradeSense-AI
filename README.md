@@ -1,119 +1,93 @@
-# TradeSense AI — AI Trading Co-Pilot & Risk-Intelligence Platform
-**Startup Buildathon India 2026 Submission**  
-*Target Market: Indian Retail Traders (NSE/BSE/F&O)*  
-*Core Mission: Shift retail traders from high-risk emotional speculation to disciplined, data-backed risk management using Google AI and Google Cloud.*
+# TradeSense AI — Personal AI Trading Co-Pilot & Risk-Intelligence Workstation
+
+*Single-user local trading desk for Indian Retail Equities & F&O (NSE / BSE) — ₹0/month personal setup powered by FastAPI, Upstox API v2, TradingView Lightweight Charts, Local SQLite, and Google Gemini.*
 
 ---
 
-## 🧠 1. Google AI Models
+## ✨ What's Inside (6-Tab Institutional Cockpit)
 
-TradeSense AI leverages Google's state-of-the-art foundation models via Vertex AI and Google AI Studio:
-
-| Model | Architecture & Specs | Primary Role in TradeSense AI | Key Use Cases |
-| :--- | :--- | :--- | :--- |
-| **Google Gemini 1.5 Flash** | • Ultra-low latency<br>• Streaming tokens<br>• **TTFT < 1.0s** | Real-Time Copilot & Behavioral Circuit Breakers | • Conversational risk Q&A with live index context<br>• Sub-second behavioral nudges (Hindi/English)<br>• Mathematical Put-Call Ratio (PCR) analysis<br>• Option Greeks & volatility breakdown |
-| **Google Gemini 1.5 Pro** | • **2,000,000+ token** context<br>• Multimodal reasoning<br>• Complex document parsing | Deep Multimodal Financial Research | • Ingesting 50+ page NSE corporate filings (PDFs)<br>• Extracting EBITDA/operating margin impacts<br>• Parsing earnings call audio & transcripts<br>• Candlestick chart screenshot analysis |
-
----
-
-## 🛠️ Google Tools & Cloud Developer Services
-
-The developer tools, SDKs, and cloud platforms powering TradeSense AI's low-latency architecture:
-
-| Category | Google Tool / Service | Technical Purpose in TradeSense AI |
-| :--- | :--- | :--- |
-| **AI / Agent Tools** | **Vertex AI Agent Builder** | Builds autonomous multi-step agents that audit user trade books, calculate consecutive loss frequency, and enforce cooldown rules. |
-| **AI / Agent Tools** | **Vertex AI Function Calling** | Enables models to invoke structured local tools (e.g., query Redis cache, fetch live option chains, execute backtests). |
-| **SDK / Libraries** | **Google GenAI SDK (`google-genai`)** | High-performance Python client managing asynchronous streaming, token callbacks, and multimodal byte uploads. |
-| **Compute** | **Google Cloud Run** | Serverless microservice platform hosting FastAPI; automatically scales instances to handle 9:15 AM & 3:30 PM Indian market spikes. |
-| **In-Memory Cache** | **Cloud Memorystore (Redis)** | High-throughput managed Redis cluster guaranteeing **< 50ms read/write latency** for live ticks and option chains. |
-| **Real-Time Data** | **Cloud Firestore** | Real-time NoSQL database syncing behavioral trade journals, risk scorecards, and push notifications to web/mobile clients. |
-| **Analytics Engine** | **Google BigQuery** | Serverless data warehouse storing historical tick datasets and executing SQL-based strategy backtests in seconds. |
-| **Frontend Delivery**| **Firebase Hosting** | High-speed global CDN for distributing the Flutter Web application with SSL and edge caching. |
+| Tab | Capabilities |
+|---|---|
+| **🛡️ Risk Guardian & AI Coach** | Real-time **Emotional Discipline Score (0–100)**, Over-Leveraging (`>10%` capital), Revenge Trading (`>5` orders/30m post-loss), Daily Max Drawdown lockout with bilingual English/Hindi calm nudges, persistent **Local SQLite Trade Journal** (CSV export), **IST Hour-of-Day P&L Analytics**, Emotional Tilt Cost (₹), Backtest-vs-Live Strategy Drift, and **End-of-Day AI Coach Debrief** (EN/HI/GU/MR). |
+| **💬 Gemini Flash Copilot** | Streaming Server-Sent Events (`TTFT < 1s`) conversational quant copilot enriched with live index spot, PCR, and ATM IV — protected by strict **SEBI non-advisory guardrails** (zero buy/sell tips). |
+| **📈 No-Code Long/Short Backtest Studio** | AI-powered **Long & Short Strategy Compiler** supporting compound `AND` rules across **EMA 9/20/50/200, Session VWAP, SuperTrend (10,3), MACD (12,26,9), Bollinger Bands (20,2), ATR 14, and RSI 14**, session time filters (`after 09:30`), Trailing SL, **Upstox multi-day real NSE history**, custom OHLCV CSV uploads, Trade Audit Log, and a **Saved Personal Strategies Library**. |
+| **🧪 Live Paper Trading Desk** | Interactive **TradingView Lightweight Candlestick Chart** (EMA 20/50 + VWAP + live Entry/SL/Target lines), real-time automated Long/Short strategy forward-testing, manual Market/Limit virtual orders with realistic Indian slippage & discount-broker fees (`₹20/leg` + STT + NSE/SEBI + 18% GST), 15:15 IST auto-square-off, and Risk Guardian sync. |
+| **⛓️ Option Chain & Payoff Builder** | Live strike-by-strike Option Chain (Upstox live or Black-Scholes volatility smile), proportional CE/PE OI Walls, **Max Pain**, Call Resistance & Put Support strikes, ATM Straddle (±1σ range), and multi-leg F&O **Expiry Payoff & Portfolio Greeks (`Δ`, `Θ`, `Γ`, `ν`)** for Iron Condor, Short Straddle/Strangle, and Vertical Spreads — with **1-click Paper Deployment**. |
+| **📑 Vernacular Research Desk** | Drag-and-drop real **NSE/BSE PDF filing extraction (`pypdf`)** and **CEO / YouTube Interview transcript** analysis extracting basis-point (`+/- bps`) EBITDA margin deltas and summaries in **Hindi, Gujarati, Marathi, and English**. |
 
 ---
 
-## 🛡️ SEBI Compliance & Safety Guardrails
-
-TradeSense AI strictly complies with SEBI Research Analyst and Investment Advisor regulations:
-1. **Zero Predictive Signals**: Never generates buy/sell recommendations, stock tips, or price targets.
-2. **Pre-Flight Guardrail**: Automatically intercepts and blocks speculative questions (*"Should I buy Call option?"*), redirecting users to mathematical probability and risk metrics.
-3. **Mandatory Disclaimer**: All AI outputs terminate with the mandatory statutory disclaimer:
-   > *"TradeSense AI is an educational and analytical research platform. We do not provide direct buy/sell recommendations or financial advice. Trading in equities and F&O involves substantial risk of loss."*
-
----
-
-## 🏗️ System Architecture
+## 🏗️ Architecture
 
 ```mermaid
 flowchart TD
-    subgraph MarketFeeds [Market Data Ingestion]
-        Feeds[Dhan / Upstox / Kite / Real-Time Simulator]
-    end
-
-    subgraph BackendGCP [Backend - Google Cloud Run]
-        Ingest[Async Tick Aggregator]
-        Redis[(Cloud Memorystore <50ms Cache)]
-        Guardrail[SEBI Compliance Guardrail Engine]
-        RiskEngine[Discipline & Risk Engine]
-    end
-
-    subgraph GoogleAI [Google AI - Vertex AI]
-        Flash[Gemini 1.5 Flash: Streaming Chat & Alerts]
-        Pro[Gemini 1.5 Pro: Multimodal Filings Parser]
-        Agents[Vertex AI Agent: Trade Book Auditor]
-    end
-
-    subgraph Storage [Analytics & State]
-        Firestore[(Cloud Firestore: User State & Alerts)]
-        BigQuery[(BigQuery: Historical Tick Data)]
-    end
-
-    Feeds --> Ingest
-    Ingest --> Redis
-    Ingest --> RiskEngine
-    BackendGCP --> Guardrail
-    Guardrail --> Flash
-    Guardrail --> Pro
-    RiskEngine --> Flash
-    RiskEngine --> Firestore
-    BackendGCP --> BigQuery
+    Upstox["Upstox API v2 (₹0/mo)\nLive Quotes · Option Chain · Intraday/Multi-Day History · Order Book"] --> Feed["MarketFeedManager\n(Hot-Swap Upstox ↔ 24/7 Simulator)"]
+    Feed --> Redis[("Redis / Sub-ms Memory Cache")]
+    Feed --> Paper["Live Paper Trading Engine\n(Candles · Indicators · Slippage & ₹20 Brokerage)"]
+    Feed --> Options["Option Chain, Max Pain & Payoff Engine"]
+    Paper --> Risk["Discipline Risk Engine & AI Coach"]
+    Upstox -. "Optional Auto Order Sync (30s)" .-> Risk
+    Risk --> SQLite[("Local SQLite: backend/data/tradesense.db\n+ Rolling Daily Hot Backups")]
+    Paper --> SQLite
+    Gemini["Google Gemini 2.5 Flash / Pro\n(SEBI Guardrailed)"] --> Cockpit["6-Tab Web Cockpit + Lightweight Charts\n(localhost:8000 · Optional PIN-Locked LAN)"]
+    Feed --> Cockpit
+    Options --> Cockpit
+    SQLite --> Cockpit
 ```
 
 ---
 
-## ⚡ Quickstart & Local Development
+## ⚡ Quickstart (macOS / Linux)
 
-### 1. Prerequisites
-* Python 3.9+
-* Git
-
-### 2. Setup
+### 1. Install Dependencies
 ```bash
 git clone https://github.com/Aayush540-tech/TradeSense-AI.git
 cd TradeSense-AI
 
-# Create virtual environment & install dependencies
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
+./.venv/bin/pip install -r backend/requirements.txt
 ```
 
-### 3. Configure Environment
+### 2. Configure `backend/.env`
 ```bash
 cp backend/.env.example backend/.env
-# Add your GEMINI_API_KEY from https://aistudio.google.com/
+```
+Add your personal keys in `backend/.env` *(all optional — offline simulation works out of the box)*:
+* **`GEMINI_API_KEY`**: Free key from [Google AI Studio](https://aistudio.google.com/apikey) (`GEMINI_CHAT_MODEL=gemini-2.5-flash`, `GEMINI_RESEARCH_MODEL=gemini-2.5-pro`).
+* **`UPSTOX_API_KEY` & `UPSTOX_API_SECRET`**: Free developer app from [Upstox Developer Portal](https://account.upstox.com/developer/apps) with Redirect URI `http://localhost:8000/api/v1/auth/upstox/callback` *(₹0/month live NSE quotes, option chain, and historical candles)*.
+* **`ENABLE_MACOS_NOTIFICATIONS=True`** *(optional)* and/or **`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`** for personal tilt & paper-fill alerts.
+* **`WORKSTATION_PIN`** *(optional)*: Set a 4–8 digit PIN if accessing from your phone over LAN / Tailscale.
+
+### 3. Launch Your Personal Workstation
+```bash
+# Local Mac only (binds 127.0.0.1:8000 and opens browser)
+./start.sh
+
+# Private Phone / Tablet access over home Wi-Fi or Tailscale VPN
+./start.sh --lan
+
+# Full Docker Compose stack (FastAPI + Redis)
+./start.sh --docker
 ```
 
-### 4. Run Automated Test Suite (12 Tests)
+### 4. Connect Upstox, Watchlist & Backups
+Click the **`🔌 MOCK / UPSTOX`** pill in the top ticker bar to:
+* Sign in with **1-click Upstox OAuth** (or paste a daily token) and hot-swap between **Upstox Live NSE** and **24/7 Mock Simulator**.
+* Add liquid NSE equities (`RELIANCE`, `HDFCBANK`, `TATAMOTORS`, `INFY`, `ICICIBANK`, `TCS`, `SBIN`, etc.) to your **Custom Watchlist**.
+* Enable **Hands-Free Real Order Auto-Sync (30s)** during `09:15–15:30 IST`.
+* Download/Restore **JSON Backups** or **WAL-safe `.db` Snapshots** *(automated daily rolling backups are also stored in gitignored `backend/data/backups/` for 14 days)*.
+
+---
+
+## 🧪 Automated Test Suite (50+ Tests)
+
+All tests run against an isolated temporary SQLite database ([conftest.py](backend/tests/conftest.py)) so your personal `backend/data/tradesense.db` is never touched:
+
 ```bash
-PYTHONPATH=backend pytest backend/tests/
+PYTHONPATH=backend ./.venv/bin/pytest backend/tests/ -v
 ```
 
-### 5. Start Development Server
-```bash
-PYTHONPATH=backend uvicorn app.main:app --reload --port 8000
-```
-* **Swagger API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-* **WebSocket Market Stream**: `ws://localhost:8000/api/v1/stream/ws`
-* **Streaming AI Chat (SSE)**: `http://localhost:8000/api/v1/chat/stream`
+---
+
+## 🛡️ SEBI Compliance Notice
+TradeSense AI is strictly an educational, analytical, and risk-management workstation. It does **not** provide buy/sell recommendations, stock tips, or directional price targets. Trading in equities, futures, and options involves substantial risk of loss.

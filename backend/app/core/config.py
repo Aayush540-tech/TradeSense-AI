@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: Optional[str] = None
     TELEGRAM_CHAT_ID: Optional[str] = None
 
+    # Optional Single-User PIN Lock (recommended when using ./start.sh --lan for private phone access)
+    WORKSTATION_PIN: Optional[str] = None
+    AUTO_BACKUP_KEEP_DAYS: int = 14
+
     # SEBI Compliance Prompt Guardrail
     SEBI_DISCLAIMER_TEXT: str = (
         "Disclaimer: TradeSense AI is an educational and analytical research platform. "

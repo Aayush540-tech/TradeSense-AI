@@ -69,6 +69,11 @@ async def test_root_serves_html_dashboard():
         assert "btn-generate-debrief" in content
         assert "watchlist-manager-section" in content
         assert "chk-auto-sync-orders" in content
+        # Phase P8 Backup/Restore & PIN Lock UI checks
+        assert "system-backup-section" in content
+        assert "restore-backup-input" in content
+        assert "pin-lock-overlay" in content
+        assert "pin-unlock-form" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

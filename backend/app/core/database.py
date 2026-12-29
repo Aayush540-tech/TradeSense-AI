@@ -830,5 +830,147 @@ class LocalDatabase:
                 )
                 return cur.rowcount > 0
 
+    # ---------------- Backup, Restore & Rolling Snapshots (Phase P8) ----------------
+
+    BACKUP_TABLES = (
+        "user_portfolios",
+        "risk_trades",
+        "risk_alerts",
+        "discipline_history",
+        "paper_accounts",
+        "paper_positions",
+        "paper_trades",
+        "paper_strategies",
+        "saved_strategies",
+        "custom_watchlist",
+    )
+
+    def get_table_counts(self) -> Dict[str, int]:
+        self._ensure_init()
+        counts: Dict[str, int] = {}
+        with self._lock:
+            with self._connect() as conn:
+                for tbl in self.BACKUP_TABLES:
+                    row = conn.execute(f"SELECT COUNT(*) AS cnt FROM {tbl}").fetchone()
+                    counts[tbl] = int(row["cnt"]) if row else 0
+        return counts
+
+    def export_json_archive(self) -> Dict[str, Any]:
+        """Exports all personal tables (excluding broker OAuth secrets) into a portable JSON archive."""
+        self._ensure_init()
+        tables_data: Dict[str, List[Dict[str, Any]]] = {}
+        with self._lock:
+            with self._connect() as conn:
+                for tbl in self.BACKUP_TABLES:
+                    rows = conn.execute(f"SELECT * FROM {tbl}").fetchall()
+                    tables_data[tbl] = [dict(r) for r in rows]
+        return {
+            "app": "TradeSense AI",
+            "archive_version": 1,
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "tables": tables_data,
+        }
+
+    def import_json_archive(self, archive: Dict[str, Any]) -> Dict[str, int]:
+        """Transactionally restores personal data from a JSON backup archive."""
+        self._ensure_init()
+        tables = archive.get("tables")
+        if not isinstance(tables, dict):
+            raise ValueError("Invalid backup archive: missing 'tables' object.")
+
+        imported_counts: Dict[str, int] = {}
+        with self._lock:
+            with self._connect() as conn:
+                # Inspect valid column names per table to avoid SQL injection / schema mismatches
+                for tbl in self.BACKUP_TABLES:
+                    rows = tables.get(tbl)
+                    if rows is None:
+                        continue
+                    if not isinstance(rows, list):
+                        raise ValueError(f"Invalid rows format for table '{tbl}'.")
+                    col_info = conn.execute(f"PRAGMA table_info({tbl})").fetchall()
+                    valid_cols = [c["name"] for c in col_info]
+                    conn.execute(f"DELETE FROM {tbl}")
+                    inserted = 0
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        cols = [c for c in valid_cols if c in row]
+                        if not cols:
+                            continue
+                        placeholders = ", ".join("?" for _ in cols)
+                        col_sql = ", ".join(cols)
+                        conn.execute(
+                            f"INSERT OR REPLACE INTO {tbl} ({col_sql}) VALUES ({placeholders})",
+                            [row[c] for c in cols],
+                        )
+                        inserted += 1
+                    imported_counts[tbl] = inserted
+        return imported_counts
+
+    def get_backup_dir(self) -> str:
+        if self.db_path == ":memory:":
+            return os.path.join(os.path.dirname(os.path.abspath(settings.SQLITE_DB_PATH)), "backups")
+        return os.path.join(os.path.dirname(os.path.abspath(self.db_path)), "backups")
+
+    def create_sqlite_snapshot(self, dest_path: str) -> str:
+        """Creates a WAL-safe hot online SQLite backup using sqlite3's native backup API."""
+        self._ensure_init()
+        os.makedirs(os.path.dirname(os.path.abspath(dest_path)), exist_ok=True)
+        with self._lock:
+            src_conn = self._connect()
+            dst_conn = sqlite3.connect(dest_path)
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close()
+                src_conn.close()
+        return dest_path
+
+    def create_rolling_backup(self, keep_last: int = 14) -> Optional[str]:
+        """Creates today's rolling SQLite backup in backend/data/backups/ and prunes old snapshots."""
+        if self.db_path == ":memory:":
+            return None
+        self._ensure_init()
+        backup_dir = self.get_backup_dir()
+        os.makedirs(backup_dir, exist_ok=True)
+        day_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        dest_file = os.path.join(backup_dir, f"tradesense_{day_str}.db")
+        self.create_sqlite_snapshot(dest_file)
+
+        # Prune older rolling backups beyond keep_last
+        try:
+            existing = sorted(
+                [
+                    f for f in os.listdir(backup_dir)
+                    if f.startswith("tradesense_") and f.endswith(".db")
+                ],
+                reverse=True,
+            )
+            for old_name in existing[max(1, keep_last):]:
+                try:
+                    os.remove(os.path.join(backup_dir, old_name))
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        return dest_file
+
+    def list_rolling_backups(self) -> List[Dict[str, Any]]:
+        backup_dir = self.get_backup_dir()
+        if not os.path.isdir(backup_dir):
+            return []
+        entries: List[Dict[str, Any]] = []
+        for fname in sorted(os.listdir(backup_dir), reverse=True):
+            if fname.startswith("tradesense_") and fname.endswith(".db"):
+                fpath = os.path.join(backup_dir, fname)
+                st = os.stat(fpath)
+                entries.append({
+                    "filename": fname,
+                    "size_kb": round(st.st_size / 1024.0, 1),
+                    "modified_at": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+                })
+        return entries
+
 
 local_db = LocalDatabase()

@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 import logging
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
@@ -12,7 +12,8 @@ from app.core.redis_client import redis_client
 from app.services.coach_service import auto_order_sync
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
-from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics
+from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system
+from app.routers.system import is_request_pin_authorized
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,9 +24,13 @@ logger = logging.getLogger("tradesense")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize local SQLite DB, connect Redis, and start market ingestion feed
+    # Startup: Initialize local SQLite DB + rolling daily backup, connect Redis, and start feeds
     logger.info("Initializing TradeSense AI Backend...")
     local_db.init_db()
+    try:
+        local_db.create_rolling_backup(keep_last=settings.AUTO_BACKUP_KEEP_DAYS)
+    except Exception as exc:
+        logger.warning(f"Startup rolling backup skipped: {exc}")
     await redis_client.connect()
     await market_feed.start()
     await paper_engine.start()
@@ -55,6 +60,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Optional Single-User Workstation PIN Guard (active only when WORKSTATION_PIN is set in .env)
+@app.middleware("http")
+async def workstation_pin_guard(request: Request, call_next):
+    configured_pin = (settings.WORKSTATION_PIN or "").strip()
+    path = request.url.path
+    if configured_pin and path.startswith("/api/v1/"):
+        exempt = (
+            path.startswith("/api/v1/system/pin/")
+            or path == "/api/v1/auth/upstox/callback"
+        )
+        if not exempt and not is_request_pin_authorized(request):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Workstation PIN required.", "pin_required": True},
+            )
+    return await call_next(request)
+
+
 # Mount Routers
 app.include_router(stream.router)
 app.include_router(chat.router)
@@ -65,6 +88,7 @@ app.include_router(paper.router)
 app.include_router(broker.router)
 app.include_router(options.router)
 app.include_router(analytics.router)
+app.include_router(system.router)
 
 # Mount Static UI Directory
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")

@@ -2256,7 +2256,53 @@
         </div>
       </div>
 
+      <!-- Local SQLite Backup & Restore (Phase P8) -->
+      <div id="system-backup-section" class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-bold text-white">💾 Local SQLite Backup &amp; Restore</div>
+            <div id="system-db-stats" class="text-[11px] text-slate-400 mt-0.5">Loading local DB telemetry...</div>
+          </div>
+          <span id="system-pin-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-400 border border-white/10">PIN OFF</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/api/v1/system/backup" download
+            class="px-3 py-1.5 rounded-lg font-semibold bg-[#0B72E7]/20 hover:bg-[#0B72E7]/30 text-[#3395FF] border border-[#0B72E7]/35 transition">
+            ⬇ Download JSON Archive
+          </a>
+          <a href="/api/v1/system/backup/sqlite" download
+            class="px-3 py-1.5 rounded-lg font-semibold bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/10 transition">
+            ⬇ Raw .db Snapshot
+          </a>
+          <label for="restore-backup-input"
+            class="cursor-pointer px-3 py-1.5 rounded-lg font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+            ⬆ Restore JSON
+          </label>
+          <input type="file" id="restore-backup-input" accept=".json,application/json" class="hidden" onchange="restoreSystemBackup(this)">
+        </div>
+      </div>
+
       <div id="broker-modal-status" class="text-xs font-mono text-slate-400 min-h-[18px]"></div>
+    </div>
+  </div>
+
+  <!-- OPTIONAL SINGLE-USER WORKSTATION PIN LOCK OVERLAY — Phase P8 -->
+  <div id="pin-lock-overlay" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-[#02042B]/95 backdrop-blur-md p-4">
+    <div class="razor-card razor-card-glow rounded-2xl w-full max-w-sm p-6 space-y-4 text-center">
+      <div class="text-3xl">🔐</div>
+      <div>
+        <h3 class="text-base font-bold text-white">TradeSense AI Workstation Locked</h3>
+        <p class="text-xs text-slate-400 mt-1">Enter your personal <span class="font-mono text-slate-300">WORKSTATION_PIN</span> to access over LAN / Phone.</p>
+      </div>
+      <form id="pin-unlock-form" onsubmit="submitWorkstationPin(event)" class="space-y-3">
+        <input type="password" id="workstation-pin-input" inputmode="numeric" placeholder="Enter PIN..." required
+          class="w-full bg-black/50 border border-white/15 rounded-xl px-4 py-2.5 text-center font-mono text-base tracking-widest text-white focus:outline-none focus:border-[#0B72E7]">
+        <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-semibold text-white"
+          style="background:linear-gradient(135deg,#0B72E7,#00D2D3);">
+          🔓 Unlock Workstation
+        </button>
+        <div id="pin-error-msg" class="text-xs text-rose-400 min-h-[16px]"></div>
+      </form>
     </div>
   </div>
 
@@ -4170,6 +4216,7 @@
       document.getElementById('broker-modal').classList.remove('hidden');
       refreshBrokerModal();
       refreshWatchlist();
+      refreshSystemStatus();
     }
 
     function closeBrokerModal() {
@@ -4572,8 +4619,100 @@
       statusEl.className = 'text-xs font-mono text-cyan-300 min-h-[18px]';
     }
 
-    // Startup Initialization
-    window.addEventListener('DOMContentLoaded', () => {
+    // ==================== SYSTEM BACKUP / RESTORE & WORKSTATION PIN (Phase P8) ====================
+    async function checkPinGate() {
+      try {
+        const res = await fetch('/api/v1/system/pin/status');
+        if (!res.ok) return true;
+        const data = await res.json();
+        const overlay = document.getElementById('pin-lock-overlay');
+        if (data.pin_enabled && !data.unlocked) {
+          if (overlay) overlay.classList.remove('hidden');
+          return false;
+        }
+        if (overlay) overlay.classList.add('hidden');
+        return true;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    async function submitWorkstationPin(e) {
+      e.preventDefault();
+      const pin = (document.getElementById('workstation-pin-input').value || '').trim();
+      const errEl = document.getElementById('pin-error-msg');
+      errEl.textContent = '';
+      try {
+        const res = await fetch('/api/v1/system/pin/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        if (!res.ok) {
+          errEl.textContent = 'Incorrect PIN. Check WORKSTATION_PIN in backend/.env.';
+          return;
+        }
+        document.getElementById('workstation-pin-input').value = '';
+        document.getElementById('pin-lock-overlay').classList.add('hidden');
+        bootDashboardData();
+      } catch (err) {
+        errEl.textContent = `Error: ${err}`;
+      }
+    }
+
+    async function refreshSystemStatus() {
+      try {
+        const res = await fetch('/api/v1/system/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        const statsEl = document.getElementById('system-db-stats');
+        if (statsEl && data.table_counts) {
+          const tc = data.table_counts;
+          const bCount = (data.rolling_backups || []).length;
+          statsEl.textContent = `${data.db_size_kb} KB · ${tc.risk_trades || 0} journal · ${tc.paper_trades || 0} paper · ${tc.saved_strategies || 0} saved · ${bCount} auto-backups`;
+        }
+        const pinBadge = document.getElementById('system-pin-badge');
+        if (pinBadge) {
+          pinBadge.textContent = data.pin_enabled ? '🔐 PIN ON' : 'PIN OFF';
+          pinBadge.className = data.pin_enabled
+            ? 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-400 border border-white/10';
+        }
+      } catch (e) {}
+    }
+
+    async function restoreSystemBackup(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const st = document.getElementById('broker-modal-status');
+      st.textContent = `Restoring ${file.name}...`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/v1/system/restore', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          st.textContent = `❌ Restore failed: ${data.detail || 'Invalid archive'}`;
+          st.className = 'text-xs font-mono text-rose-400 min-h-[18px]';
+          return;
+        }
+        st.textContent = `✅ Backup restored from ${file.name}! Refreshing workstation...`;
+        st.className = 'text-xs font-mono text-emerald-400 min-h-[18px]';
+        input.value = '';
+        await Promise.all([
+          refreshScorecard(),
+          refreshPaperPortfolio(),
+          refreshSavedStrategies(),
+          refreshWatchlist(),
+          refreshAnalyticsOverview(),
+          refreshSystemStatus()
+        ]);
+      } catch (err) {
+        st.textContent = `Error: ${err}`;
+      }
+    }
+
+    function bootDashboardData() {
       connectWebSocket();
       refreshScorecard();
       refreshStreamStatus();
@@ -4581,6 +4720,14 @@
       refreshSavedStrategies();
       refreshWatchlist();
       refreshAnalyticsOverview();
+    }
+
+    // Startup Initialization
+    window.addEventListener('DOMContentLoaded', async () => {
+      const unlocked = await checkPinGate();
+      if (unlocked) {
+        bootDashboardData();
+      }
       setInterval(refreshScorecard, 10000);
       setInterval(refreshStreamStatus, 10000);
 

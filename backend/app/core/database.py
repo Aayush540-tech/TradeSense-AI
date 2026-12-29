@@ -202,6 +202,13 @@ class LocalDatabase:
                     );
                     CREATE INDEX IF NOT EXISTS idx_saved_strategies_user
                         ON saved_strategies (user_id, updated_at);
+
+                    CREATE TABLE IF NOT EXISTS custom_watchlist (
+                        symbol TEXT PRIMARY KEY,
+                        instrument_key TEXT NOT NULL,
+                        base_price REAL NOT NULL,
+                        added_at TEXT NOT NULL
+                    );
                     """
                 )
             self._initialized = True
@@ -783,6 +790,43 @@ class LocalDatabase:
                 cur = conn.execute(
                     "DELETE FROM saved_strategies WHERE user_id = ? AND strategy_id = ?",
                     (user_id, strategy_id),
+                )
+                return cur.rowcount > 0
+
+    # ---------------- Custom NSE Stock Watchlist ----------------
+
+    def upsert_watchlist_item(self, symbol: str, instrument_key: str, base_price: float):
+        self._ensure_init()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO custom_watchlist (symbol, instrument_key, base_price, added_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(symbol) DO UPDATE SET
+                        instrument_key = excluded.instrument_key,
+                        base_price = excluded.base_price
+                    """,
+                    (symbol.upper().strip(), instrument_key.strip(), float(base_price), now_iso),
+                )
+
+    def load_watchlist(self) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT symbol, instrument_key, base_price, added_at FROM custom_watchlist ORDER BY added_at ASC"
+                ).fetchall()
+                return [dict(r) for r in rows]
+
+    def delete_watchlist_item(self, symbol: str) -> bool:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "DELETE FROM custom_watchlist WHERE symbol = ?",
+                    (symbol.upper().strip(),),
                 )
                 return cur.rowcount > 0
 

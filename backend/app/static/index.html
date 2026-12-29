@@ -1100,6 +1100,104 @@
           </div>
         </div>
       </div>
+
+      <!-- Phase P7: Performance Analytics & End-of-Day AI Trading Coach -->
+      <div id="coach-analytics-section" class="razor-card razor-card-glow rounded-2xl p-6 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+              <span>🧠</span><span>Performance Analytics &amp; End-of-Day AI Trading Coach</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-[#3395FF] border border-blue-500/25">Journal + Paper</span>
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Diagnoses IST hour-of-day edge, exact ₹ cost of emotional tilt, and Backtest vs. Live Forward-Test drift.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="coach-lang" class="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-[#0B72E7]">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="gu">ગુજરાતી (Gujarati)</option>
+              <option value="mr">मराठी (Marathi)</option>
+            </select>
+            <button type="button" id="btn-generate-debrief" onclick="generateCoachDebrief()"
+              class="px-4 py-1.5 rounded-xl font-semibold text-white transition-all"
+              style="background:linear-gradient(135deg,#0B72E7,#00D2D3);box-shadow:0 4px 14px rgba(11,114,231,0.3);">
+              🧠 Generate AI Coach Debrief
+            </button>
+          </div>
+        </div>
+
+        <!-- Analytics KPI Strip -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
+          <div class="p-3 rounded-xl bg-black/35 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Combined Net P&amp;L</div>
+            <div id="analytics-net-pnl" class="text-base font-extrabold text-emerald-400 mt-0.5">₹0.00</div>
+            <div id="analytics-total-trades" class="text-[10px] text-slate-500 mt-0.5">0 total trades</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-sans">Combined Win Rate</div>
+            <div id="analytics-win-rate" class="text-base font-extrabold text-[#00D2D3] mt-0.5">0.0%</div>
+            <div id="analytics-pf" class="text-[10px] text-slate-500 mt-0.5">PF: 0.00</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-rose-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Emotional Tilt Cost</div>
+            <div id="analytics-tilt-cost" class="text-base font-extrabold text-rose-400 mt-0.5">₹0.00</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Losses near tilt alerts</div>
+          </div>
+          <div class="p-3 rounded-xl bg-black/35 border border-emerald-500/20">
+            <div class="text-[10px] text-slate-400 font-sans">Best IST Window</div>
+            <div id="analytics-best-window" class="text-sm font-extrabold text-emerald-400 mt-1">--</div>
+            <div id="analytics-worst-window" class="text-[10px] text-slate-500 mt-0.5">Worst: --</div>
+          </div>
+        </div>
+
+        <!-- Hourly Bar Chart + AI Coach Report -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 p-4 rounded-xl bg-black/35 border border-white/5 flex flex-col justify-between">
+            <div>
+              <div class="text-xs font-semibold text-white mb-2">⏱️ P&amp;L by IST Trading Session</div>
+              <div class="h-44 w-full">
+                <canvas id="hourlyPnlChart"></canvas>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-white/5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">Backtest vs. Live Strategy Drift</div>
+              <div id="coach-drift-list" class="space-y-1 text-[11px] font-mono text-slate-400">
+                <div class="text-slate-500 font-sans">Deploy &amp; forward-test a strategy to measure live drift.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 p-4 rounded-xl bg-black/35 border border-white/5 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b border-white/5 pb-2">
+              <span id="coach-verdict" class="font-bold text-white">Click "Generate AI Coach Debrief" for today's behavioral &amp; setup analysis.</span>
+              <span id="coach-model-badge" class="text-[10px] font-mono text-slate-500">AI Coach</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="text-[10px] uppercase font-semibold text-emerald-400 mb-1">✅ Strengths</div>
+                <ul id="coach-strengths" class="space-y-1 text-slate-300 list-disc list-inside text-[11px]">
+                  <li>Consistent risk logging ready.</li>
+                </ul>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase font-semibold text-rose-400 mb-1">⚠️ Mistake Patterns</div>
+                <ul id="coach-mistakes" class="space-y-1 text-slate-300 list-disc list-inside text-[11px]">
+                  <li>No leaks detected yet.</li>
+                </ul>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase font-semibold text-[#00D2D3] mb-1">🎯 Action Plan for Tomorrow</div>
+              <ul id="coach-actions" class="space-y-1 text-slate-200 list-disc list-inside text-[11px]">
+                <li>Cap per-trade risk at 1%–2% of equity.</li>
+              </ul>
+            </div>
+            <div id="coach-vernacular" class="p-3 rounded-lg bg-[#0B72E7]/10 border border-[#0B72E7]/20 text-[11px] text-slate-200 leading-relaxed whitespace-pre-line">
+              SEBI-compliant coaching summary will appear here in your selected language.
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 2: AI COPILOT — Phase D refined -->
@@ -2103,6 +2201,38 @@
             Disconnect
           </button>
         </div>
+
+        <!-- Auto Background Order Sync Toggle (Phase P7) -->
+        <div class="flex items-center justify-between pt-2 border-t border-white/5 text-slate-300">
+          <label class="inline-flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="chk-auto-sync-orders" onchange="toggleAutoOrderSync()" class="rounded bg-black/50 border-white/20">
+            <span>Hands-Free Auto Sync Real Upstox Orders (every 30s, 09:15–15:30 IST)</span>
+          </label>
+          <span id="auto-sync-badge" class="text-[10px] font-mono text-slate-500">OFF</span>
+        </div>
+      </div>
+
+      <!-- Custom NSE Stock Watchlist Manager (Phase P7) -->
+      <div id="watchlist-manager-section" class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-bold text-white">📈 Custom NSE Stock Watchlist</div>
+            <div class="text-[11px] text-slate-400">Added stocks stream live &amp; unlock in Paper Trading, Charts &amp; Upstox Backtest</div>
+          </div>
+          <span id="watchlist-count-badge" class="text-[10px] font-mono text-[#00D2D3]">0 Stocks</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="addWatchlistStock('RELIANCE')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ RELIANCE</button>
+          <button type="button" onclick="addWatchlistStock('HDFCBANK')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ HDFCBANK</button>
+          <button type="button" onclick="addWatchlistStock('TATAMOTORS')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ TATAMOTORS</button>
+          <button type="button" onclick="addWatchlistStock('INFY')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ INFY</button>
+          <button type="button" onclick="addWatchlistStock('ICICIBANK')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ ICICIBANK</button>
+          <button type="button" onclick="addWatchlistStock('TCS')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ TCS</button>
+          <button type="button" onclick="addWatchlistStock('SBIN')" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-[#0B72E7]/20 border border-white/10 text-[10px] font-mono text-slate-200">+ SBIN</button>
+        </div>
+        <div id="watchlist-active-list" class="flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+          <span class="font-sans text-slate-500">Core indices active (NIFTY 50, BANKNIFTY, FINNIFTY, SENSEX). Click any stock above to add.</span>
+        </div>
       </div>
 
       <!-- Personal Notifications -->
@@ -2145,6 +2275,7 @@
   <script>
     let equityChartInstance = null;
     let payoffChartInstance = null;
+    let hourlyChartInstance = null;
     let lwChart = null;
     let lwCandleSeries = null;
     let lwEma20Series = null;
@@ -4038,6 +4169,7 @@
     function openBrokerModal() {
       document.getElementById('broker-modal').classList.remove('hidden');
       refreshBrokerModal();
+      refreshWatchlist();
     }
 
     function closeBrokerModal() {
@@ -4085,7 +4217,240 @@
               : 'Telegram Bot (add TELEGRAM_BOT_TOKEN & CHAT_ID in .env)';
           }
         }
+        if (data.auto_order_sync) {
+          const autoChk = document.getElementById('chk-auto-sync-orders');
+          const autoBadge = document.getElementById('auto-sync-badge');
+          if (autoChk) autoChk.checked = Boolean(data.auto_order_sync.enabled);
+          if (autoBadge) {
+            autoBadge.textContent = data.auto_order_sync.enabled
+              ? `ON (${data.auto_order_sync.total_orders_synced} synced)`
+              : 'OFF';
+            autoBadge.className = data.auto_order_sync.enabled
+              ? 'text-[10px] font-mono text-emerald-400 font-bold'
+              : 'text-[10px] font-mono text-slate-500';
+          }
+        }
       } catch (e) {}
+    }
+
+    async function toggleAutoOrderSync() {
+      const enabled = document.getElementById('chk-auto-sync-orders').checked;
+      await fetch('/api/v1/broker/auto-sync', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled })
+      });
+      await refreshBrokerModal();
+    }
+
+    async function refreshWatchlist() {
+      try {
+        const res = await fetch('/api/v1/broker/watchlist');
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = data.items || [];
+        const badge = document.getElementById('watchlist-count-badge');
+        if (badge) badge.textContent = `${items.length} Stock${items.length === 1 ? '' : 's'}`;
+
+        // Sync custom stocks into every symbol selector across the app
+        const coreSymbols = ['NIFTY 50', 'BANKNIFTY', 'FINNIFTY', 'SENSEX'];
+        const allSymbols = [...coreSymbols, ...items.map(i => i.symbol)];
+        ['paper-order-symbol', 'paper-strat-symbol', 'chart-symbol-select', 'backtest-upstox-symbol'].forEach(selId => {
+          const sel = document.getElementById(selId);
+          if (!sel) return;
+          const prev = sel.value;
+          sel.innerHTML = '';
+          allSymbols.forEach(sym => {
+            const opt = document.createElement('option');
+            opt.value = sym;
+            opt.textContent = sym;
+            sel.appendChild(opt);
+          });
+          if (allSymbols.includes(prev)) sel.value = prev;
+        });
+
+        items.forEach(i => { liveMarketPrices[i.symbol] = i.ltp || i.base_price; });
+
+        const list = document.getElementById('watchlist-active-list');
+        if (!list) return;
+        list.innerHTML = '';
+        if (!items.length) {
+          const span = document.createElement('span');
+          span.className = 'font-sans text-slate-500';
+          span.textContent = 'Core indices active (NIFTY 50, BANKNIFTY, FINNIFTY, SENSEX). Click any stock above to add.';
+          list.appendChild(span);
+          return;
+        }
+        items.forEach(item => {
+          const pill = document.createElement('div');
+          pill.className = 'px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-cyan-200 flex items-center space-x-2';
+          const txt = document.createElement('span');
+          txt.textContent = `${item.symbol} ₹${Number(item.ltp || item.base_price).toLocaleString('en-IN')}`;
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'text-rose-400 hover:text-rose-200 font-bold';
+          rmBtn.textContent = '✕';
+          rmBtn.onclick = () => removeWatchlistStock(item.symbol);
+          pill.appendChild(txt);
+          pill.appendChild(rmBtn);
+          list.appendChild(pill);
+        });
+      } catch (e) {}
+    }
+
+    async function addWatchlistStock(symbol) {
+      const res = await fetch('/api/v1/broker/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol })
+      });
+      if (res.ok) {
+        const st = document.getElementById('broker-modal-status');
+        if (st) {
+          st.textContent = `✅ Added ${symbol} to live NSE watchlist & Paper Trading dropdowns.`;
+          st.className = 'text-xs font-mono text-emerald-400 min-h-[18px]';
+        }
+        await refreshWatchlist();
+      }
+    }
+
+    async function removeWatchlistStock(symbol) {
+      await fetch(`/api/v1/broker/watchlist/${encodeURIComponent(symbol)}`, { method: 'DELETE' });
+      await refreshWatchlist();
+    }
+
+    // ==================== AI TRADING COACH & ANALYTICS (Phase P7) ====================
+    async function refreshAnalyticsOverview() {
+      try {
+        const res = await fetch('/api/v1/analytics/overview?days=30');
+        if (!res.ok) return;
+        const d = await res.json();
+
+        const pnlEl = document.getElementById('analytics-net-pnl');
+        if (pnlEl) {
+          pnlEl.textContent = fmtInr(d.combined_net_pnl, true);
+          pnlEl.className = `text-base font-extrabold mt-0.5 ${d.combined_net_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        }
+        const totEl = document.getElementById('analytics-total-trades');
+        if (totEl) totEl.textContent = `${d.total_trades} trades (${d.journal_trades}J / ${d.paper_trades}P)`;
+        const wrEl = document.getElementById('analytics-win-rate');
+        if (wrEl) wrEl.textContent = `${Number(d.combined_win_rate_pct || 0).toFixed(1)}%`;
+        const pfEl = document.getElementById('analytics-pf');
+        if (pfEl) pfEl.textContent = `PF: ${Number(d.profit_factor || 0).toFixed(2)}`;
+        const tiltEl = document.getElementById('analytics-tilt-cost');
+        if (tiltEl) tiltEl.textContent = fmtInr(d.emotional_tilt_cost_inr);
+        const bwEl = document.getElementById('analytics-best-window');
+        if (bwEl) bwEl.textContent = d.best_window || '--';
+        const wwEl = document.getElementById('analytics-worst-window');
+        if (wwEl) wwEl.textContent = `Worst: ${d.worst_window || '--'}`;
+
+        renderHourlyPnlChart(d.hourly_breakdown || []);
+        renderStrategyDriftList(d.strategy_drift || []);
+      } catch (e) {}
+    }
+
+    function renderHourlyPnlChart(buckets) {
+      const canvas = document.getElementById('hourlyPnlChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (hourlyChartInstance) hourlyChartInstance.destroy();
+
+      hourlyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: buckets.map(b => b.window),
+          datasets: [{
+            label: 'Net P&L (₹)',
+            data: buckets.map(b => b.net_pnl),
+            backgroundColor: buckets.map(b => b.net_pnl >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(239, 68, 68, 0.7)'),
+            borderColor: buckets.map(b => b.net_pnl >= 0 ? '#10b981' : '#ef4444'),
+            borderWidth: 1,
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(8, 15, 38, 0.95)',
+              callbacks: {
+                label: c => {
+                  const b = buckets[c.dataIndex];
+                  return ` ${fmtInr(b.net_pnl, true)} (${b.trade_count}T · ${b.win_rate_pct}% WR)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 9, family: 'JetBrains Mono' } } },
+            y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } } }
+          }
+        }
+      });
+    }
+
+    function renderStrategyDriftList(drifts) {
+      const el = document.getElementById('coach-drift-list');
+      if (!el) return;
+      el.innerHTML = '';
+      if (!drifts.length) {
+        const div = document.createElement('div');
+        div.className = 'text-slate-500 font-sans';
+        div.textContent = 'Deploy & forward-test a strategy to measure live drift.';
+        el.appendChild(div);
+        return;
+      }
+      drifts.slice(0, 4).forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between text-[11px]';
+        const left = document.createElement('span');
+        left.className = 'text-slate-300 truncate';
+        left.textContent = `${s.name} (${s.symbol})`;
+        const right = document.createElement('span');
+        const driftTxt = s.drift_pct !== null && s.drift_pct !== undefined ? ` | Drift ${s.drift_pct >= 0 ? '+' : ''}${s.drift_pct}%` : '';
+        right.className = (s.drift_pct !== null && s.drift_pct < -5) ? 'text-rose-400' : 'text-emerald-400';
+        right.textContent = `Live ${s.live_win_rate_pct}%${driftTxt}`;
+        row.appendChild(left);
+        row.appendChild(right);
+        el.appendChild(row);
+      });
+    }
+
+    async function generateCoachDebrief() {
+      const lang = (document.getElementById('coach-lang') && document.getElementById('coach-lang').value) || 'en';
+      const btn = document.getElementById('btn-generate-debrief');
+      btn.textContent = 'Analyzing...';
+      try {
+        await refreshAnalyticsOverview();
+        const res = await fetch('/api/v1/analytics/debrief', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language: lang, days: 30 })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('coach-verdict').textContent = data.headline_verdict;
+        document.getElementById('coach-model-badge').textContent = data.model;
+        document.getElementById('coach-vernacular').textContent = data.vernacular_summary;
+
+        const fillList = (id, arr) => {
+          const ul = document.getElementById(id);
+          if (!ul) return;
+          ul.innerHTML = '';
+          (arr || []).forEach(txt => {
+            const li = document.createElement('li');
+            li.textContent = txt;
+            ul.appendChild(li);
+          });
+        };
+        fillList('coach-strengths', data.strengths);
+        fillList('coach-mistakes', data.mistake_patterns);
+        fillList('coach-actions', data.action_plan_tomorrow);
+      } finally {
+        btn.textContent = '🧠 Generate AI Coach Debrief';
+      }
     }
 
     async function startUpstoxOAuth() {
@@ -4214,6 +4579,8 @@
       refreshStreamStatus();
       refreshPaperPortfolio();
       refreshSavedStrategies();
+      refreshWatchlist();
+      refreshAnalyticsOverview();
       setInterval(refreshScorecard, 10000);
       setInterval(refreshStreamStatus, 10000);
 

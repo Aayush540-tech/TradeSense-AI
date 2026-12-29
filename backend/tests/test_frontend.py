@@ -63,6 +63,12 @@ async def test_root_serves_html_dashboard():
         assert "payoffChart" in content
         assert "option-chain-body" in content
         assert "btn-deploy-options-paper" in content
+        # Phase P7 AI Trading Coach, Analytics & NSE Watchlist UI checks
+        assert "coach-analytics-section" in content
+        assert "hourlyPnlChart" in content
+        assert "btn-generate-debrief" in content
+        assert "watchlist-manager-section" in content
+        assert "chk-auto-sync-orders" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

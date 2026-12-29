@@ -29,6 +29,22 @@ UPSTOX_STRIKE_STEPS: Dict[str, int] = {
     "SENSEX": 100,
 }
 
+# Popular liquid NSE Equity catalog with official Upstox v2 NSE_EQ ISIN instrument keys
+NSE_EQUITY_CATALOG: Dict[str, Dict[str, Any]] = {
+    "RELIANCE": {"instrument_key": "NSE_EQ|INE002A01018", "base_price": 1285.0, "sector": "Energy & Telecom"},
+    "HDFCBANK": {"instrument_key": "NSE_EQ|INE040A01034", "base_price": 1765.0, "sector": "Banking"},
+    "ICICIBANK": {"instrument_key": "NSE_EQ|INE090A01021", "base_price": 1310.0, "sector": "Banking"},
+    "INFY": {"instrument_key": "NSE_EQ|INE009A01021", "base_price": 1920.0, "sector": "IT Services"},
+    "TCS": {"instrument_key": "NSE_EQ|INE467B01029", "base_price": 4180.0, "sector": "IT Services"},
+    "TATAMOTORS": {"instrument_key": "NSE_EQ|INE155A01022", "base_price": 785.0, "sector": "Auto"},
+    "SBIN": {"instrument_key": "NSE_EQ|INE062A01020", "base_price": 840.0, "sector": "PSU Banking"},
+    "BHARTIARTL": {"instrument_key": "NSE_EQ|INE397D01024", "base_price": 1645.0, "sector": "Telecom"},
+    "ITC": {"instrument_key": "NSE_EQ|INE154A01025", "base_price": 478.0, "sector": "FMCG"},
+    "LT": {"instrument_key": "NSE_EQ|INE018A01030", "base_price": 3620.0, "sector": "Infrastructure"},
+    "AXISBANK": {"instrument_key": "NSE_EQ|INE238A01034", "base_price": 1150.0, "sector": "Banking"},
+    "BAJFINANCE": {"instrument_key": "NSE_EQ|INE296A01024", "base_price": 7120.0, "sector": "NBFC"},
+}
+
 
 class UpstoxClient:
     """
@@ -183,9 +199,28 @@ class UpstoxClient:
         )
         return self.get_connection_info()
 
+    def get_active_instrument_map(self) -> Dict[str, str]:
+        """Combines core indices + persisted custom NSE stock watchlist into a single Upstox key map."""
+        combined = dict(UPSTOX_INDEX_KEYS)
+        for item in local_db.load_watchlist():
+            combined[item["symbol"]] = item["instrument_key"]
+        return combined
+
+    def resolve_instrument_key(self, symbol: str) -> Optional[str]:
+        active = self.get_active_instrument_map()
+        if symbol in active:
+            return active[symbol]
+        upper = symbol.upper().strip()
+        if upper in active:
+            return active[upper]
+        if upper in NSE_EQUITY_CATALOG:
+            return NSE_EQUITY_CATALOG[upper]["instrument_key"]
+        return None
+
     async def fetch_live_quotes(self) -> List[TickData]:
-        """Fetches live index quotes from Upstox v2 /market-quote/quotes in a single batched call."""
-        keys_param = ",".join(UPSTOX_INDEX_KEYS.values())
+        """Fetches live index + custom watchlist stock quotes from Upstox v2 /market-quote/quotes."""
+        inst_map = self.get_active_instrument_map()
+        keys_param = ",".join(inst_map.values())
         url = f"{UPSTOX_BASE_URL}/market-quote/quotes"
         async with httpx.AsyncClient(timeout=5.0) as client:
             resp = await client.get(url, params={"instrument_key": keys_param}, headers=self._auth_headers())
@@ -193,13 +228,17 @@ class UpstoxClient:
                 raise RuntimeError(f"Upstox quotes error ({resp.status_code}): {resp.text[:200]}")
             data = resp.json().get("data", {})
 
-        return self.parse_quotes_payload(data)
+        return self.parse_quotes_payload(data, instrument_map=inst_map)
 
     @staticmethod
-    def parse_quotes_payload(data: Dict[str, Any]) -> List[TickData]:
+    def parse_quotes_payload(
+        data: Dict[str, Any],
+        instrument_map: Optional[Dict[str, str]] = None,
+    ) -> List[TickData]:
         """Parses Upstox v2 /market-quote/quotes JSON response into TickData objects."""
         now_iso = datetime.now(timezone.utc).isoformat()
         ticks: List[TickData] = []
+        active_map = instrument_map or UPSTOX_INDEX_KEYS
 
         # Map both pipe ("NSE_INDEX|Nifty 50") and colon ("NSE_INDEX:Nifty 50") keys cleanly
         normalized_map: Dict[str, Dict[str, Any]] = {}
@@ -211,7 +250,7 @@ class UpstoxClient:
             if v.get("instrument_token"):
                 normalized_map[v["instrument_token"]] = v
 
-        for symbol, inst_key in UPSTOX_INDEX_KEYS.items():
+        for symbol, inst_key in active_map.items():
             item = normalized_map.get(inst_key) or normalized_map.get(inst_key.replace("|", ":"))
             if not item:
                 continue
@@ -339,7 +378,7 @@ class UpstoxClient:
 
     async def fetch_intraday_candles(self, symbol: str = "NIFTY 50", interval: str = "1minute") -> List[dict]:
         """Fetches today's 1-minute intraday candles from Upstox to warm up live strategy EMAs/RSI."""
-        inst_key = UPSTOX_INDEX_KEYS.get(symbol)
+        inst_key = self.resolve_instrument_key(symbol)
         if not inst_key:
             return []
         encoded_key = quote(inst_key, safe="")
@@ -372,11 +411,11 @@ class UpstoxClient:
     ) -> List[dict]:
         """
         Fetches multi-day historical OHLCV candles from Upstox API v2 for real-data backtesting.
-        Supports 1minute, 5minute (resampled from 1minute), 15minute (resampled), and 30minute.
+        Supports indices and NSE equities (catalog or custom watchlist).
         """
-        inst_key = UPSTOX_INDEX_KEYS.get(symbol)
+        inst_key = self.resolve_instrument_key(symbol)
         if not inst_key:
-            raise ValueError(f"Unsupported symbol '{symbol}'. Choose one of: {', '.join(UPSTOX_INDEX_KEYS.keys())}")
+            raise ValueError(f"Unsupported symbol '{symbol}'. Add it to your NSE Watchlist first.")
 
         api_interval = "30minute" if interval == "30minute" else "1minute"
         to_date = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")

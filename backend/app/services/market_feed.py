@@ -8,6 +8,7 @@ from typing import AsyncGenerator, Dict, List, Optional, Set
 from abc import ABC, abstractmethod
 
 from app.core.config import settings
+from app.core.database import local_db
 from app.core.redis_client import redis_client
 from app.schemas.market import TickData, OptionChainSummary, MarketFeedStatus, StreamMessage
 from app.services.upstox_service import upstox_client
@@ -86,8 +87,34 @@ class MockBrokerAdapter(BrokerAdapter):
             },
         }
 
+    def sync_watchlist_symbols(self):
+        """Registers or removes custom NSE stock watchlist symbols in the simulator dynamically."""
+        saved = local_db.load_watchlist()
+        saved_map = {item["symbol"]: float(item["base_price"]) for item in saved}
+        core_indices = {"NIFTY 50", "BANKNIFTY", "FINNIFTY", "SENSEX"}
+
+        # Remove symbols deleted from watchlist
+        for sym in list(self.indices.keys()):
+            if sym not in core_indices and sym not in saved_map:
+                del self.indices[sym]
+
+        # Add new watchlist stocks
+        for sym, bp in saved_map.items():
+            if sym not in self.indices:
+                self.indices[sym] = {
+                    "base": bp,
+                    "current": bp,
+                    "open": round(bp * 0.999, 2),
+                    "high": round(bp * 1.003, 2),
+                    "low": round(bp * 0.997, 2),
+                    "prev_close": round(bp * 0.9985, 2),
+                    "vol": 850000,
+                    "strike_step": 10,
+                }
+
     async def connect(self):
         self.running = True
+        self.sync_watchlist_symbols()
         logger.info("Mock Indian Market Data Feed started.")
 
     async def disconnect(self):
@@ -96,11 +123,16 @@ class MockBrokerAdapter(BrokerAdapter):
 
     async def stream_ticks(self) -> AsyncGenerator[TickData, None]:
         while self.running:
-            for symbol, data in self.indices.items():
-                # Realistic Brownian motion drift
-                delta = random.choice([-1, 1]) * random.uniform(0.5, 3.5)
+            for symbol, data in list(self.indices.items()):
+                # Realistic Brownian motion drift scaled to instrument price
                 if "BANKNIFTY" in symbol or "SENSEX" in symbol:
-                    delta *= 2.2
+                    delta = random.choice([-1, 1]) * random.uniform(1.1, 7.7)
+                elif symbol in ("NIFTY 50", "FINNIFTY"):
+                    delta = random.choice([-1, 1]) * random.uniform(0.5, 3.5)
+                else:
+                    # Equity stock tick step (~0.02% - 0.12% per tick)
+                    step = max(0.05, data["base"] * 0.0004)
+                    delta = random.choice([-1, 1]) * random.uniform(step * 0.3, step * 1.8)
 
                 new_price = round(data["current"] + delta, 2)
                 data["current"] = new_price
@@ -296,6 +328,13 @@ class MarketFeedManager:
         if was_running:
             await self.start()
         return self.active_provider
+
+    def refresh_watchlist(self):
+        """Syncs newly added/removed NSE watchlist stocks into active adapters immediately."""
+        if isinstance(self.adapter, MockBrokerAdapter):
+            self.adapter.sync_watchlist_symbols()
+        elif isinstance(self.adapter, UpstoxBrokerAdapter):
+            self.adapter.fallback_mock.sync_watchlist_symbols()
 
     async def start(self):
         if self.is_running:

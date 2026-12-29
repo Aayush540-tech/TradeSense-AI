@@ -4,10 +4,13 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
+from app.core.database import local_db
+from app.services.coach_service import auto_order_sync
 from app.services.market_feed import market_feed, UpstoxBrokerAdapter
 from app.services.notification_service import notification_service
+from app.services.paper_trading_service import paper_engine
 from app.services.risk_engine import risk_engine
-from app.services.upstox_service import upstox_client
+from app.services.upstox_service import NSE_EQUITY_CATALOG, upstox_client
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +32,20 @@ class NotificationPrefsPayload(BaseModel):
     telegram_enabled: Optional[bool] = None
 
 
+class WatchlistAddPayload(BaseModel):
+    symbol: str = Field(..., min_length=2, max_length=24, description="NSE stock symbol (e.g. RELIANCE, HDFCBANK)")
+    instrument_key: Optional[str] = Field(default=None, description="Optional Upstox key (auto-resolved for popular NSE stocks)")
+    base_price: Optional[float] = Field(default=None, gt=0, description="Optional reference price for offline simulator")
+
+
+class AutoSyncPrefsPayload(BaseModel):
+    enabled: Optional[bool] = None
+    interval_seconds: Optional[int] = Field(default=None, ge=10, le=300)
+
+
 @router.get("/api/v1/broker/status")
 async def get_broker_status():
-    """Returns active market feed provider, Upstox OAuth status, fallback state, and notification settings."""
+    """Returns active market feed provider, Upstox OAuth status, auto-sync state, and notification settings."""
     is_fallback = isinstance(market_feed.adapter, UpstoxBrokerAdapter) and market_feed.adapter.using_fallback
     last_error = market_feed.adapter.last_error if isinstance(market_feed.adapter, UpstoxBrokerAdapter) else None
     return {
@@ -40,6 +54,7 @@ async def get_broker_status():
         "last_feed_error": last_error,
         "upstox": upstox_client.get_connection_info(),
         "notifications": notification_service.get_status(),
+        "auto_order_sync": auto_order_sync.get_status(),
     }
 
 
@@ -169,3 +184,62 @@ async def send_test_notification():
         "channels": channels,
         "preferences": notification_service.get_status(),
     }
+
+
+@router.patch("/api/v1/broker/auto-sync")
+async def configure_auto_order_sync(payload: AutoSyncPrefsPayload):
+    """Toggles hands-free periodic syncing of completed real Upstox orders into Risk Guardian."""
+    return auto_order_sync.configure(
+        enabled=payload.enabled,
+        interval_seconds=payload.interval_seconds,
+    )
+
+
+@router.get("/api/v1/broker/watchlist")
+async def get_custom_watchlist():
+    """Returns custom NSE equity watchlist (with live LTPs) and popular NSE stock catalog."""
+    saved = local_db.load_watchlist()
+    items = []
+    for row in saved:
+        sym = row["symbol"]
+        ltp = paper_engine.latest_prices.get(sym, row["base_price"])
+        items.append({**row, "ltp": round(float(ltp), 2)})
+    return {
+        "items": items,
+        "catalog": [
+            {"symbol": k, **v} for k, v in NSE_EQUITY_CATALOG.items()
+        ],
+    }
+
+
+@router.post("/api/v1/broker/watchlist")
+async def add_watchlist_symbol(payload: WatchlistAddPayload):
+    """Adds an NSE stock to the local SQLite watchlist and enables live streaming + paper trading."""
+    sym = payload.symbol.upper().strip()
+    catalog_entry = NSE_EQUITY_CATALOG.get(sym)
+    inst_key = payload.instrument_key or (catalog_entry["instrument_key"] if catalog_entry else None)
+    if not inst_key:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown symbol '{sym}'. Provide an Upstox instrument_key (e.g. NSE_EQ|INE...) or choose from the NSE catalog.",
+        )
+    base_price = payload.base_price or (catalog_entry["base_price"] if catalog_entry else 1000.0)
+    local_db.upsert_watchlist_item(sym, inst_key, base_price)
+    paper_engine.latest_prices[sym] = float(base_price)
+    market_feed.refresh_watchlist()
+    return {
+        "status": "added",
+        "symbol": sym,
+        "instrument_key": inst_key,
+        "base_price": base_price,
+    }
+
+
+@router.delete("/api/v1/broker/watchlist/{symbol}")
+async def remove_watchlist_symbol(symbol: str):
+    """Removes an NSE stock from the custom watchlist."""
+    removed = local_db.delete_watchlist_item(symbol)
+    if not removed:
+        raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found in watchlist.")
+    market_feed.refresh_watchlist()
+    return {"status": "removed", "symbol": symbol.upper().strip()}

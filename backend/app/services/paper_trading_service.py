@@ -364,7 +364,18 @@ class PaperTradingEngine:
         local_db.upsert_paper_account(self.accounts[user_id])
 
     def _get_reference_price(self, symbol: str) -> float:
-        return self.latest_prices.get(symbol, DEFAULT_PRICES.get(symbol, 24150.0))
+        if symbol in self.latest_prices:
+            return self.latest_prices[symbol]
+        if symbol in DEFAULT_PRICES:
+            return DEFAULT_PRICES[symbol]
+        from app.services.upstox_service import NSE_EQUITY_CATALOG
+        upper = symbol.upper().strip()
+        if upper in NSE_EQUITY_CATALOG:
+            return float(NSE_EQUITY_CATALOG[upper]["base_price"])
+        for row in local_db.load_watchlist():
+            if row["symbol"] == upper:
+                return float(row["base_price"])
+        return 24150.0
 
     @staticmethod
     def _apply_slippage(price: float, side: str, slippage_pct: float) -> float:

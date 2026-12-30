@@ -3,6 +3,10 @@
 window.TS = {
   activeTab: 'paper',
   ws: null,
+  isAuthenticated: false,
+  pinEnabled: false,
+  intervalsStarted: false,
+  traderHandle: 'Trader',
   liveMarketPrices: {
     'NIFTY 50': 24150.0,
     'BANKNIFTY': 51800.0,
@@ -265,6 +269,7 @@ const COMMAND_ITEMS = [
   { id: 'cmd-backup', label: 'Download Local SQLite JSON Backup', group: 'System', shortcut: '', run: () => { window.location.href = '/api/v1/system/backup'; } },
   { id: 'cmd-density', label: 'Toggle Compact / Standard Table Density', group: 'View', shortcut: '', run: () => toggleCompactDensity() },
   { id: 'cmd-sidebar', label: 'Collapse / Expand Navigation Sidebar', group: 'View', shortcut: '[', run: () => toggleSidebarCollapse() },
+  { id: 'cmd-signout', label: 'Lock & Sign Out to Hero Login Screen', group: 'Session', shortcut: '', run: () => signOutToHero() },
 ];
 
 function openCommandPalette() {
@@ -328,6 +333,7 @@ function renderCommandItems(query) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (!window.TS.isAuthenticated) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     const modal = document.getElementById('cmd-palette-modal');
@@ -402,7 +408,9 @@ function connectWebSocket() {
     const lbl = document.getElementById('ws-label');
     if (ind) ind.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
     if (lbl) lbl.textContent = 'Reconnecting';
-    setTimeout(connectWebSocket, 3000);
+    if (window.TS.isAuthenticated) {
+      setTimeout(connectWebSocket, 3000);
+    }
   };
 }
 
@@ -476,21 +484,149 @@ async function refreshStreamStatus() {
   } catch (e) {}
 }
 
-/* ==================== WORKSTATION PIN GATE ==================== */
+/* ==================== HERO LOGIN GATE & WORKSTATION PIN ==================== */
+function toggleHeroPinVisibility() {
+  const input = document.getElementById('hero-pin-input');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function updateTraderBadge(handle) {
+  const clean = (handle || 'Trader').trim() || 'Trader';
+  window.TS.traderHandle = clean;
+  const el = document.getElementById('topbar-trader-name');
+  if (el) el.textContent = clean;
+}
+
+async function handleHeroLogin(e) {
+  e.preventDefault();
+  const traderInput = document.getElementById('hero-trader-input');
+  const pinInput = document.getElementById('hero-pin-input');
+  const rememberEl = document.getElementById('hero-remember-checkbox');
+  const errEl = document.getElementById('hero-login-error');
+  const btn = document.getElementById('btn-hero-login');
+
+  const handle = (traderInput && traderInput.value.trim()) || 'Trader';
+  const pin = (pinInput && pinInput.value.trim()) || '';
+  if (errEl) errEl.textContent = '';
+
+  if (window.TS.pinEnabled) {
+    if (!pin) {
+      if (errEl) errEl.textContent = 'Enter your configured WORKSTATION_PIN to unlock.';
+      if (pinInput) pinInput.focus();
+      return;
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+    }
+    try {
+      const res = await fetch('/api/v1/system/pin/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin }),
+      });
+      if (!res.ok) {
+        if (errEl) errEl.textContent = 'Invalid Workstation PIN. Check WORKSTATION_PIN in backend/.env.';
+        if (pinInput) pinInput.focus();
+        return;
+      }
+    } catch (err) {
+      if (errEl) errEl.textContent = `Connection error: ${err}`;
+      return;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Enter Terminal';
+      }
+    }
+  }
+
+  localStorage.setItem('ts_trader_handle', handle);
+  sessionStorage.setItem('ts_session_active', '1');
+  if (rememberEl && rememberEl.checked) {
+    localStorage.setItem('ts_remember_session', '1');
+  } else {
+    localStorage.removeItem('ts_remember_session');
+  }
+  if (pinInput) pinInput.value = '';
+
+  enterTerminalApp(handle);
+  showToast(`Welcome back, ${handle}`, 'success', 2600);
+}
+
+function enterTerminalApp(handle) {
+  window.TS.isAuthenticated = true;
+  updateTraderBadge(handle || localStorage.getItem('ts_trader_handle') || 'Trader');
+
+  const hero = document.getElementById('landing-hero-gate');
+  const shell = document.getElementById('app-shell');
+  const pinOverlay = document.getElementById('pin-lock-overlay');
+  if (hero) hero.classList.add('hidden');
+  if (pinOverlay) pinOverlay.classList.add('hidden');
+  if (shell) {
+    shell.classList.remove('hidden');
+    shell.classList.add('ts-app-enter');
+  }
+
+  bootWorkstation();
+  setTimeout(() => {
+    window.dispatchEvent(new Event('resize'));
+    if (typeof loadLiveCandleChart === 'function' && window.TS.activeTab === 'paper') {
+      loadLiveCandleChart();
+    }
+  }, 60);
+}
+
+async function signOutToHero() {
+  window.TS.isAuthenticated = false;
+  sessionStorage.removeItem('ts_session_active');
+  localStorage.removeItem('ts_remember_session');
+
+  if (window.TS.ws) {
+    try { window.TS.ws.close(); } catch (e) {}
+    window.TS.ws = null;
+  }
+  try {
+    await fetch('/api/v1/system/pin/logout', { method: 'POST' });
+  } catch (e) {}
+
+  const hero = document.getElementById('landing-hero-gate');
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.classList.add('hidden');
+  if (hero) hero.classList.remove('hidden');
+  renderIcons();
+  showToast('Signed out of TradeSense AI', 'info', 2200);
+}
+
 async function checkPinGate() {
   try {
     const res = await fetch('/api/v1/system/pin/status');
-    if (!res.ok) return true;
+    if (!res.ok) return { pin_enabled: false, unlocked: true };
     const data = await res.json();
-    const overlay = document.getElementById('pin-lock-overlay');
-    if (data.pin_enabled && !data.unlocked) {
-      if (overlay) overlay.classList.remove('hidden');
-      return false;
+    window.TS.pinEnabled = Boolean(data.pin_enabled);
+
+    const badge = document.getElementById('hero-auth-badge');
+    const pinHint = document.getElementById('hero-pin-hint');
+    const pinInput = document.getElementById('hero-pin-input');
+    if (data.pin_enabled) {
+      if (badge) {
+        badge.textContent = 'PIN Protected';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      }
+      if (pinHint) pinHint.textContent = 'Verified against WORKSTATION_PIN in backend/.env';
+      if (pinInput) pinInput.required = true;
+    } else {
+      if (badge) {
+        badge.textContent = 'Local Workstation';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30';
+      }
+      if (pinHint) pinHint.textContent = 'Optional local passcode (set WORKSTATION_PIN in .env to enforce lock)';
+      if (pinInput) pinInput.required = false;
     }
-    if (overlay) overlay.classList.add('hidden');
-    return true;
+    return data;
   } catch (e) {
-    return true;
+    return { pin_enabled: false, unlocked: true };
   }
 }
 
@@ -511,15 +647,18 @@ async function submitWorkstationPin(e) {
     }
     document.getElementById('workstation-pin-input').value = '';
     document.getElementById('pin-lock-overlay').classList.add('hidden');
+    sessionStorage.setItem('ts_session_active', '1');
     showToast('Workstation unlocked', 'success');
-    bootWorkstation();
+    enterTerminalApp(localStorage.getItem('ts_trader_handle') || 'Trader');
   } catch (err) {
     errEl.textContent = `Error: ${err}`;
   }
 }
 
 function bootWorkstation() {
-  connectWebSocket();
+  if (!window.TS.ws || window.TS.ws.readyState > 1) {
+    connectWebSocket();
+  }
   refreshStreamStatus();
   if (typeof refreshWatchlist === 'function') refreshWatchlist();
   if (typeof refreshPaperPortfolio === 'function') refreshPaperPortfolio();
@@ -527,6 +666,16 @@ function bootWorkstation() {
   if (typeof refreshSavedStrategies === 'function') refreshSavedStrategies();
   if (typeof refreshAnalyticsOverview === 'function') refreshAnalyticsOverview();
   switchTab(window.TS.activeTab || 'paper');
+
+  if (!window.TS.intervalsStarted) {
+    window.TS.intervalsStarted = true;
+    setInterval(() => {
+      if (window.TS.isAuthenticated) refreshStreamStatus();
+    }, 10000);
+    setInterval(() => {
+      if (window.TS.isAuthenticated && typeof refreshScorecard === 'function') refreshScorecard();
+    }, 15000);
+  }
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -538,27 +687,32 @@ window.addEventListener('DOMContentLoaded', async () => {
     const lbl = document.getElementById('density-toggle-label');
     if (lbl) lbl.textContent = 'Density: Compact';
   }
+
+  const savedHandle = localStorage.getItem('ts_trader_handle');
+  const traderInput = document.getElementById('hero-trader-input');
+  if (traderInput && savedHandle) traderInput.value = savedHandle;
+
   renderIcons();
 
-  const unlocked = await checkPinGate();
-  if (unlocked) {
-    bootWorkstation();
-  }
-
-  setInterval(refreshStreamStatus, 10000);
-  setInterval(() => {
-    if (typeof refreshScorecard === 'function') refreshScorecard();
-  }, 15000);
-
-  // Upstox OAuth redirect feedback
+  const pinState = await checkPinGate();
   const params = new URLSearchParams(window.location.search);
-  if (params.get('upstox')) {
-    if (params.get('upstox') === 'connected') {
-      showToast('Upstox OAuth connected — Live NSE market feed is active', 'success', 5000);
-    } else {
-      showToast('Upstox OAuth did not complete. Check API credentials in backend/.env', 'warning', 5000);
+  const upstoxReturn = params.get('upstox');
+  const hasSession =
+    sessionStorage.getItem('ts_session_active') === '1' ||
+    localStorage.getItem('ts_remember_session') === '1';
+
+  const canEnter = !pinState.pin_enabled || pinState.unlocked;
+
+  if ((hasSession || upstoxReturn) && canEnter) {
+    enterTerminalApp(savedHandle || 'Trader');
+    if (upstoxReturn) {
+      if (upstoxReturn === 'connected') {
+        showToast('Upstox OAuth connected — Live NSE market feed is active', 'success', 5000);
+      } else {
+        showToast('Upstox OAuth did not complete. Check API credentials in backend/.env', 'warning', 5000);
+      }
+      if (typeof openBrokerModal === 'function') openBrokerModal();
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
-    if (typeof openBrokerModal === 'function') openBrokerModal();
-    window.history.replaceState({}, document.title, window.location.pathname);
   }
 });

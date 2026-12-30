@@ -90,8 +90,16 @@ async def test_root_serves_html_dashboard():
         assert "pin-lock-overlay" in content
         assert "pin-unlock-form" in content
 
-        # Phases U1–U5 Obsidian Terminal Shell checks
+        # Phases U1–U5 Obsidian Terminal Shell + Trendy Hero Login Gate checks
         assert "/static/css/terminal.css" in content
+        assert "landing-hero-gate" in content
+        assert "hero-login-form" in content
+        assert "hero-trader-input" in content
+        assert "hero-pin-input" in content
+        assert "btn-hero-login" in content
+        assert "app-shell" in content
+        assert "btn-sign-out" in content
+        assert "topbar-trader-name" in content
         assert "toast-container" in content
         assert "cmd-palette-modal" in content
         assert "ts-dialog-modal" in content

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,16 +11,212 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/terminal.css" />
 </head>
-<body class="bg-[#090b10] text-slate-100 h-screen overflow-hidden flex flex-col">
+
+<body class="bg-[#090b10] text-slate-100 min-h-screen">
+
+  <!-- ==================== TRENDY OBSIDIAN AURORA HERO LOGIN GATE ==================== -->
+  <section id="landing-hero-gate" class="hero-canvas min-h-screen flex flex-col justify-between">
+    <div class="hero-grid-bg"></div>
+    <div class="hero-aurora-1"></div>
+    <div class="hero-aurora-2"></div>
+
+    <!-- Minimal Floating Top Bar -->
+    <nav class="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-8 py-5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/25">
+          <i data-lucide="activity" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold tracking-tight text-white">TradeSense AI</span>
+          <span class="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] font-mono text-[10px] text-slate-400">v2.0</span>
+        </div>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-3 text-[11px] font-mono text-slate-400">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-slate-200">NSE &amp; F&amp;O Ready</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+          <i data-lucide="lock" class="w-3 h-3 text-blue-400"></i>
+          <span>100% Local SQLite Vault</span>
+        </span>
+      </div>
+    </nav>
+
+    <!-- Main Split Editorial Hero + Login Card -->
+    <div class="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+      <!-- Left 7 Cols: Trendy Editorial Pitch & Live Micro-Terminal Bento -->
+      <div class="lg:col-span-7 space-y-7">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/25 text-[11px] font-mono text-blue-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+          <span>PERSONAL QUANT &amp; RISK WORKSTATION</span>
+        </div>
+
+        <div class="space-y-4">
+          <h1 class="text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-[-0.035em] leading-[1.06] text-white">
+            Trade with edge.<br />
+            <span class="hero-gradient-text">Never on tilt.</span>
+          </h1>
+          <p class="text-sm sm:text-[15px] text-slate-400 max-w-xl leading-relaxed">
+            Real-time NSE paper trading, Black-Scholes option chain &amp; payoff analytics, automated revenge-trading guardrails, and an end-of-day AI trading coach — built for calm execution on your own machine.
+          </p>
+        </div>
+
+        <!-- Trendy 3-Tile Micro-Terminal Preview -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
+          <div class="hero-bento-tile p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-slate-500">Paper Desk</span>
+              <span class="text-[10px] font-mono text-emerald-400">+1.42%</span>
+            </div>
+            <svg viewBox="0 0 120 34" class="w-full h-8 overflow-visible" fill="none">
+              <defs>
+                <linearGradient id="heroSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#22c55e" stop-opacity="0.32" />
+                  <stop offset="100%" stop-color="#22c55e" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path d="M0 26 L16 22 L30 25 L48 16 L64 19 L82 10 L100 12 L120 4 L120 34 L0 34 Z" fill="url(#heroSparkGrad)" />
+              <path d="M0 26 L16 22 L30 25 L48 16 L64 19 L82 10 L100 12 L120 4" stroke="#22c55e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div class="text-[11px] text-slate-300 font-medium">Candlesticks &amp; Auto Bots</div>
+          </div>
+
+          <div class="hero-bento-tile p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-slate-500">Risk Shield</span>
+              <span class="text-[10px] font-mono text-emerald-400">SAFE</span>
+            </div>
+            <div class="flex items-center gap-2.5 py-0.5">
+              <div class="w-8 h-8 rounded-full border-2 border-emerald-400/80 flex items-center justify-center font-mono text-[11px] font-bold text-white">98</div>
+              <div class="leading-tight">
+                <div class="text-xs font-mono font-semibold text-white">0 Tilt Leaks</div>
+                <div class="text-[10px] text-slate-500">5% Daily Circuit</div>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-300 font-medium">Discipline Telemetry</div>
+          </div>
+
+          <div class="hero-bento-tile p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-slate-500">Options &amp; AI</span>
+              <span class="text-[10px] font-mono text-blue-400">LIVE</span>
+            </div>
+            <div class="space-y-1 py-1">
+              <div class="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                <div class="h-full w-3/4 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400"></div>
+              </div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                <span>Max Pain</span>
+                <span class="text-white">Greeks · OI</span>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-300 font-medium">Payoff &amp; Quant Studio</div>
+          </div>
+        </div>
+
+        <!-- Subtle Tech Stack Trust Row -->
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-mono text-slate-500 pt-1">
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-blue-400"></i> Upstox API v2</span>
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-400"></i> Gemini Flash &amp; Pro</span>
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="database" class="w-3.5 h-3.5 text-emerald-400"></i> Local SQLite Backup</span>
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-slate-400"></i> SEBI-Compliant Research</span>
+        </div>
+      </div>
+
+      <!-- Right 5 Cols: Sleek Frosted Login Card -->
+      <div class="lg:col-span-5 w-full max-w-md mx-auto lg:ml-auto">
+        <div id="hero-login-card" class="hero-login-card p-6 sm:p-7 space-y-5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-semibold tracking-tight text-white">Sign in to TradeSense</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Unlock your personal trading terminal</p>
+            </div>
+            <span id="hero-auth-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30 flex-shrink-0">
+              Local Workstation
+            </span>
+          </div>
+
+          <form id="hero-login-form" onsubmit="handleHeroLogin(event)" class="space-y-4">
+            <div class="space-y-1.5">
+              <label for="hero-trader-input" class="block text-[11px] font-medium text-slate-300">Trader Name or Handle</label>
+              <div class="relative">
+                <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="hero-trader-input" type="text" placeholder="e.g. Ayush" autocomplete="username" class="ts-input w-full pl-9 pr-3 py-2.5 text-xs" />
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="hero-pin-input" class="block text-[11px] font-medium text-slate-300">Workstation PIN / Passcode</label>
+                <span class="text-[10px] font-mono text-slate-500">Local Auth</span>
+              </div>
+              <div class="relative">
+                <i data-lucide="key-round" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="hero-pin-input" type="password" placeholder="Enter PIN or press Enter" autocomplete="current-password" class="ts-input w-full pl-9 pr-10 py-2.5 text-xs font-mono tracking-wider" />
+                <button type="button" onclick="toggleHeroPinVisibility()" title="Show / Hide Passcode" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300 transition">
+                  <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div id="hero-pin-hint" class="text-[10px] text-slate-500">Optional local passcode (set WORKSTATION_PIN in .env to enforce lock)</div>
+            </div>
+
+            <label class="flex items-center justify-between text-xs text-slate-400 cursor-pointer select-none">
+              <span class="flex items-center gap-2">
+                <input id="hero-remember-checkbox" type="checkbox" class="rounded border-white/20 bg-[#0b0e14]" />
+                <span>Keep me signed in on this browser</span>
+              </span>
+            </label>
+
+            <div id="hero-login-error" class="text-xs text-rose-400 min-h-[16px]"></div>
+
+            <button id="btn-hero-login" type="submit" class="hero-cta-btn w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-2">
+              <span>Enter Terminal</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <div class="relative flex items-center py-0.5">
+            <div class="flex-grow border-t border-white/[0.08]"></div>
+            <span class="flex-shrink mx-3 text-[10px] font-mono uppercase tracking-wider text-slate-500">or connect live broker</span>
+            <div class="flex-grow border-t border-white/[0.08]"></div>
+          </div>
+
+          <button type="button" onclick="startUpstoxOAuth()" class="w-full py-2.5 px-4 rounded-[10px] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-2 transition">
+            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Continue with Upstox OAuth</span>
+          </button>
+        </div>
+
+        <p class="mt-3.5 text-center text-[10px] text-slate-500 leading-relaxed px-2">
+          TradeSense AI is a personal educational &amp; risk-analytics workstation. Not a SEBI-registered Investment Adviser.
+        </p>
+      </div>
+    </div>
+
+    <!-- Subtle Hero Footer Strip -->
+    <div class="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-8 py-4 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+      <span>TradeSense AI · Obsidian Terminal</span>
+      <span>Shortcuts inside: 1–6 Workspaces · ⌘K Palette · [ Sidebar</span>
+    </div>
+  </section>
+
+  <!-- ==================== AUTHENTICATED TERMINAL APP SHELL ==================== -->
+  <div id="app-shell" class="hidden h-screen overflow-hidden flex flex-col">
 
   <!-- ==================== STICKY 48px TOP MARKET RIBBON ==================== -->
   <header class="ts-topbar flex-shrink-0 px-3 md:px-4 flex items-center justify-between gap-3 z-30">
     <!-- Left: Brand + Sidebar Collapse -->
     <div class="flex items-center gap-2.5 min-w-0">
-      <button type="button" onclick="toggleSidebarCollapse()" title="Toggle Sidebar ([)" class="hidden md:inline-flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06] transition">
+      <button type="button" onclick="toggleSidebarCollapse()" title="Toggle Sidebar ([)"
+        class="hidden md:inline-flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06] transition">
         <i data-lucide="panel-left" class="w-4 h-4"></i>
       </button>
       <div class="flex items-center gap-2">
@@ -53,30 +250,41 @@
       <div class="px-3 py-1 flex items-center gap-2">
         <span class="text-[10px] text-slate-500 font-sans font-semibold">PCR</span>
         <span id="val-pcr" class="text-white font-semibold">1.05</span>
-        <span id="val-sentiment" class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-white/[0.06] text-slate-300">NEUTRAL</span>
+        <span id="val-sentiment"
+          class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-white/[0.06] text-slate-300">NEUTRAL</span>
       </div>
     </div>
 
     <!-- Right: Command Palette, WS Telemetry & Upstox Broker Button -->
     <div class="flex items-center gap-2 flex-shrink-0">
-      <button type="button" onclick="openCommandPalette()" class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-slate-400 hover:text-slate-200 transition">
+      <button type="button" onclick="openCommandPalette()"
+        class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-slate-400 hover:text-slate-200 transition">
         <i data-lucide="search" class="w-3.5 h-3.5"></i>
         <span>Commands</span>
         <kbd class="px-1 py-0.2 rounded bg-white/[0.07] font-mono text-[10px] text-slate-400">⌘K</kbd>
       </button>
 
-      <div class="hidden xl:flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.06] text-[11px] font-mono text-slate-400">
+      <div
+        class="hidden xl:flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.06] text-[11px] font-mono text-slate-400">
         <span id="ws-indicator" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
         <span id="ws-label">Connecting</span>
         <span class="text-slate-600">·</span>
         <span id="stream-latency-badge" class="text-slate-300">&lt;1ms</span>
       </div>
 
-      <button id="btn-open-broker-modal" type="button" onclick="openBrokerModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.09] text-[11px] font-medium text-slate-200 transition">
+      <button id="btn-open-broker-modal" type="button" onclick="openBrokerModal()"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.09] text-[11px] font-medium text-slate-200 transition">
         <span id="stream-broker-dot" class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
         <span id="stream-broker-badge" class="font-mono font-semibold">SIMULATOR</span>
         <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-400 ml-0.5"></i>
       </button>
+
+      <div class="hidden sm:flex items-center gap-1.5 pl-2 border-l border-white/[0.08]">
+        <span id="topbar-trader-name" class="text-[11px] font-medium text-slate-300 max-w-[96px] truncate">Trader</span>
+        <button id="btn-sign-out" type="button" onclick="signOutToHero()" title="Lock &amp; Sign Out" class="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-white/[0.06] transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -95,7 +303,8 @@
         <div class="px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 font-mono text-xs text-rose-200">
           Cooldown <span id="cooldown-timer" class="font-bold">15:00</span>
         </div>
-        <button type="button" onclick="dismissCooldown()" class="text-xs text-slate-400 hover:text-white px-2 py-1">Dismiss</button>
+        <button type="button" onclick="dismissCooldown()"
+          class="text-xs text-slate-400 hover:text-white px-2 py-1">Dismiss</button>
       </div>
     </div>
   </div>
@@ -106,41 +315,49 @@
     <!-- Collapsible Left Navigation Sidebar (Desktop) -->
     <aside class="ts-sidebar hidden md:flex flex-col justify-between flex-shrink-0 p-2.5 select-none">
       <nav class="space-y-1">
-        <div class="px-2.5 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500 sidebar-label">Trading Desk</div>
+        <div class="px-2.5 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500 sidebar-label">
+          Trading Desk</div>
 
-        <button id="tab-btn-paper" type="button" onclick="switchTab('paper')" title="Paper Trading (1)" class="tab-btn-active sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-paper" type="button" onclick="switchTab('paper')" title="Paper Trading (1)"
+          class="tab-btn-active sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="candlestick-chart" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Paper Trading</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">1</span>
         </button>
 
-        <button id="tab-btn-options" type="button" onclick="switchTab('options')" title="Option Chain & Payoff (2)" class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-options" type="button" onclick="switchTab('options')" title="Option Chain & Payoff (2)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="layers" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Option Chain</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">2</span>
         </button>
 
-        <button id="tab-btn-guardian" type="button" onclick="switchTab('guardian')" title="Risk Guardian & Coach (3)" class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-guardian" type="button" onclick="switchTab('guardian')" title="Risk Guardian & Coach (3)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="shield-check" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Risk &amp; Coach</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">3</span>
         </button>
 
-        <div class="px-2.5 pt-3 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500 sidebar-label">Quant &amp; AI</div>
+        <div class="px-2.5 pt-3 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500 sidebar-label">
+          Quant &amp; AI</div>
 
-        <button id="tab-btn-backtest" type="button" onclick="switchTab('backtest')" title="Backtest Studio (4)" class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-backtest" type="button" onclick="switchTab('backtest')" title="Backtest Studio (4)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="flask-conical" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Backtest Studio</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">4</span>
         </button>
 
-        <button id="tab-btn-copilot" type="button" onclick="switchTab('copilot')" title="AI Copilot (5)" class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-copilot" type="button" onclick="switchTab('copilot')" title="AI Copilot (5)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">AI Copilot</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">5</span>
         </button>
 
-        <button id="tab-btn-research" type="button" onclick="switchTab('research')" title="Filing Research (6)" class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+        <button id="tab-btn-research" type="button" onclick="switchTab('research')" title="Filing Research (6)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="file-text" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Filing Research</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">6</span>
@@ -149,13 +366,19 @@
 
       <!-- Sidebar Utility Footer -->
       <div class="pt-3 border-t border-white/[0.06] space-y-1">
-        <button type="button" onclick="openBrokerModal()" class="sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
+        <button type="button" onclick="openBrokerModal()"
+          class="sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
           <i data-lucide="database" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label">Broker, Watchlist &amp; DB</span>
         </button>
-        <button type="button" onclick="toggleCompactDensity()" class="sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
+        <button type="button" onclick="toggleCompactDensity()"
+          class="sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
           <i data-lucide="rows-3" class="w-4 h-4 flex-shrink-0"></i>
           <span id="density-toggle-label" class="sidebar-label">Density: Standard</span>
+        </button>
+        <button type="button" onclick="signOutToHero()" class="sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-rose-300 hover:bg-rose-500/[0.08] transition">
+          <i data-lucide="log-out" class="w-4 h-4 flex-shrink-0"></i>
+          <span class="sidebar-label">Lock / Sign Out</span>
         </button>
         <div class="px-3 pt-2 text-[10px] text-slate-500 leading-snug sidebar-label">
           SEBI Research &amp; Educational Tool. Not investment advice.
@@ -206,7 +429,8 @@
             </div>
             <div class="flex items-center gap-2">
               <span id="paper-closed-count" class="text-[10px] font-mono text-slate-500">0 trades</span>
-              <button type="button" onclick="resetPaperAccount()" title="Reset Virtual ₹5L Account" class="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-white/[0.05] transition">
+              <button type="button" onclick="resetPaperAccount()" title="Reset Virtual ₹5L Account"
+                class="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-white/[0.05] transition">
                 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -219,21 +443,26 @@
           <div class="lg:col-span-8 ts-panel overflow-hidden">
             <div class="px-3.5 py-2.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <select id="chart-symbol-select" onchange="loadLiveCandleChart()" class="ts-input px-2.5 py-1 text-xs font-mono font-semibold">
+                <select id="chart-symbol-select" onchange="loadLiveCandleChart()"
+                  class="ts-input px-2.5 py-1 text-xs font-mono font-semibold">
                   <option value="NIFTY 50">NIFTY 50</option>
                   <option value="BANKNIFTY">BANKNIFTY</option>
                   <option value="FINNIFTY">FINNIFTY</option>
                   <option value="SENSEX">SENSEX</option>
                 </select>
-                <select id="chart-tf-select" onchange="loadLiveCandleChart()" class="ts-input px-2 py-1 text-xs font-mono">
+                <select id="chart-tf-select" onchange="loadLiveCandleChart()"
+                  class="ts-input px-2 py-1 text-xs font-mono">
                   <option value="15">15s</option>
                   <option value="60" selected>1m</option>
                   <option value="300">5m</option>
                 </select>
                 <div class="flex items-center gap-1 ml-1">
-                  <button id="btn-ov-ema20" type="button" onclick="toggleChartOverlay('ema20')" class="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30 transition">EMA20</button>
-                  <button id="btn-ov-ema50" type="button" onclick="toggleChartOverlay('ema50')" class="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 transition">EMA50</button>
-                  <button id="btn-ov-vwap" type="button" onclick="toggleChartOverlay('vwap')" class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 transition">VWAP</button>
+                  <button id="btn-ov-ema20" type="button" onclick="toggleChartOverlay('ema20')"
+                    class="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30 transition">EMA20</button>
+                  <button id="btn-ov-ema50" type="button" onclick="toggleChartOverlay('ema50')"
+                    class="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 transition">EMA50</button>
+                  <button id="btn-ov-vwap" type="button" onclick="toggleChartOverlay('vwap')"
+                    class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 transition">VWAP</button>
                 </div>
               </div>
               <div id="chart-ohlc-readout" class="text-[11px] font-mono text-slate-400">O — H — L — C —</div>
@@ -244,14 +473,19 @@
           <!-- Right 4 Cols: Segmented Manual Order / Auto Bot Ticket -->
           <div class="lg:col-span-4 ts-panel p-3.5 space-y-3">
             <div class="flex p-1 rounded-lg bg-[#0b0e14] border border-white/[0.06]">
-              <button id="btn-ticket-manual" type="button" onclick="switchTicketMode('manual')" class="flex-1 py-1.5 text-xs font-semibold rounded-md bg-white/[0.08] text-white transition">Manual Order</button>
-              <button id="btn-ticket-bot" type="button" onclick="switchTicketMode('bot')" class="flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition">Auto Strategy Bot</button>
+              <button id="btn-ticket-manual" type="button" onclick="switchTicketMode('manual')"
+                class="flex-1 py-1.5 text-xs font-semibold rounded-md bg-white/[0.08] text-white transition">Manual
+                Order</button>
+              <button id="btn-ticket-bot" type="button" onclick="switchTicketMode('bot')"
+                class="flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition">Auto
+                Strategy Bot</button>
             </div>
 
             <!-- Manual Paper Order Form -->
             <form id="paper-order-form" onsubmit="submitPaperOrder(event)" class="space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <select id="paper-order-symbol" onchange="updatePaperTicketLtp()" class="ts-input flex-1 px-2.5 py-1.5 text-xs font-mono font-semibold">
+                <select id="paper-order-symbol" onchange="updatePaperTicketLtp()"
+                  class="ts-input flex-1 px-2.5 py-1.5 text-xs font-mono font-semibold">
                   <option value="NIFTY 50">NIFTY 50</option>
                   <option value="BANKNIFTY">BANKNIFTY</option>
                   <option value="FINNIFTY">FINNIFTY</option>
@@ -266,52 +500,66 @@
               <!-- Segmented BUY / SELL -->
               <input type="hidden" id="paper-order-side" value="BUY" />
               <div class="flex p-1 rounded-lg bg-[#0b0e14] border border-white/[0.06] gap-1">
-                <button id="btn-side-buy" type="button" onclick="setPaperOrderSide('BUY')" class="flex-1 py-1.5 text-xs rounded-md seg-buy-active transition">BUY · LONG</button>
-                <button id="btn-side-sell" type="button" onclick="setPaperOrderSide('SELL')" class="flex-1 py-1.5 text-xs rounded-md text-slate-400 hover:text-slate-200 transition">SELL · SHORT</button>
+                <button id="btn-side-buy" type="button" onclick="setPaperOrderSide('BUY')"
+                  class="flex-1 py-1.5 text-xs rounded-md seg-buy-active transition">BUY · LONG</button>
+                <button id="btn-side-sell" type="button" onclick="setPaperOrderSide('SELL')"
+                  class="flex-1 py-1.5 text-xs rounded-md text-slate-400 hover:text-slate-200 transition">SELL ·
+                  SHORT</button>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Order Type</label>
-                  <select id="paper-order-type" onchange="toggleLimitPriceInput()" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono">
+                  <select id="paper-order-type" onchange="toggleLimitPriceInput()"
+                    class="ts-input w-full px-2.5 py-1.5 text-xs font-mono">
                     <option value="MARKET">MARKET</option>
                     <option value="LIMIT">LIMIT</option>
                   </select>
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Quantity</label>
-                  <input id="paper-order-qty" type="number" min="1" value="25" oninput="updatePaperMarginEstimate()" required class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                  <input id="paper-order-qty" type="number" min="1" value="25" oninput="updatePaperMarginEstimate()"
+                    required class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
                 </div>
               </div>
 
               <!-- Quick Qty Presets -->
               <div class="flex items-center gap-1.5">
                 <span class="text-[10px] text-slate-500 mr-1">Qty:</span>
-                <button type="button" onclick="setQuickPaperQty(25)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">25</button>
-                <button type="button" onclick="setQuickPaperQty(50)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">50</button>
-                <button type="button" onclick="setQuickPaperQty(75)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">75</button>
-                <button type="button" onclick="setQuickPaperQty(150)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">150</button>
+                <button type="button" onclick="setQuickPaperQty(25)"
+                  class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">25</button>
+                <button type="button" onclick="setQuickPaperQty(50)"
+                  class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">50</button>
+                <button type="button" onclick="setQuickPaperQty(75)"
+                  class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">75</button>
+                <button type="button" onclick="setQuickPaperQty(150)"
+                  class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-mono text-slate-300">150</button>
               </div>
 
               <div id="paper-limit-wrap" class="hidden">
                 <label class="block text-[10px] text-slate-400 mb-1">Limit Price (₹)</label>
-                <input id="paper-order-limit" type="number" step="0.05" placeholder="e.g. 24120.00" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                <input id="paper-order-limit" type="number" step="0.05" placeholder="e.g. 24120.00"
+                  class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Stop-Loss (%)</label>
-                  <input id="paper-order-sl" type="number" step="0.1" min="0.1" value="0.5" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                  <input id="paper-order-sl" type="number" step="0.1" min="0.1" value="0.5"
+                    class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Target (%)</label>
-                  <input id="paper-order-tgt" type="number" step="0.1" min="0.1" value="1.0" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                  <input id="paper-order-tgt" type="number" step="0.1" min="0.1" value="1.0"
+                    class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
                 </div>
               </div>
 
-              <div id="paper-margin-preview" class="text-[11px] font-mono text-slate-400 pt-0.5">Est. Margin ~₹1,20,750 · ₹20 brokerage</div>
+              <div id="paper-margin-preview" class="text-[11px] font-mono text-slate-400 pt-0.5">Est. Margin ~₹1,20,750
+                · ₹20 brokerage</div>
 
-              <button id="btn-place-paper-order" type="submit" class="w-full py-2.5 rounded-lg text-xs font-semibold text-[#04130a] bg-emerald-500 hover:bg-emerald-400 transition">
+              <button id="btn-place-paper-order" type="submit"
+                class="w-full py-2.5 rounded-lg text-xs font-semibold text-[#04130a] bg-emerald-500 hover:bg-emerald-400 transition">
                 Place Virtual BUY
               </button>
             </form>
@@ -320,7 +568,8 @@
             <form id="paper-strategy-form" onsubmit="startPaperStrategy(event)" class="hidden space-y-2.5">
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Plain-English Long or Short Rule</label>
-                <textarea id="paper-strat-prompt" rows="2" required class="ts-input w-full px-2.5 py-1.5 text-xs leading-relaxed">Buy NIFTY when price crosses above VWAP and RSI < 65</textarea>
+                <textarea id="paper-strat-prompt" rows="2" required
+                  class="ts-input w-full px-2.5 py-1.5 text-xs leading-relaxed">Buy NIFTY when price crosses above VWAP and RSI < 65</textarea>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
@@ -344,25 +593,30 @@
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Allocation (₹)</label>
-                  <input id="paper-strat-alloc" type="number" min="10000" step="5000" value="100000" class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
+                  <input id="paper-strat-alloc" type="number" min="10000" step="5000" value="100000"
+                    class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Slippage (%)</label>
-                  <input id="paper-strat-slip" type="number" step="0.01" min="0" value="0.03" class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
+                  <input id="paper-strat-slip" type="number" step="0.01" min="0" value="0.03"
+                    class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
                 </div>
               </div>
               <div class="grid grid-cols-3 gap-2">
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">SL (%)</label>
-                  <input id="paper-strat-sl" type="number" step="0.1" value="0.5" class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
+                  <input id="paper-strat-sl" type="number" step="0.1" value="0.5"
+                    class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Target (%)</label>
-                  <input id="paper-strat-tgt" type="number" step="0.1" value="1.0" class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
+                  <input id="paper-strat-tgt" type="number" step="0.1" value="1.0"
+                    class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Trail SL %</label>
-                  <input id="paper-strat-tsl" type="number" step="0.1" placeholder="Optional" class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
+                  <input id="paper-strat-tsl" type="number" step="0.1" placeholder="Optional"
+                    class="ts-input w-full px-2 py-1.5 text-xs font-mono" />
                 </div>
               </div>
               <button type="submit" class="w-full py-2.5 rounded-lg text-xs ts-btn-primary">
@@ -376,20 +630,25 @@
         <div class="ts-panel overflow-hidden">
           <div class="px-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1">
-              <button id="blotter-tab-positions" type="button" onclick="switchBlotterTab('positions')" class="subtab-active px-3 py-2.5 text-xs font-semibold transition">
+              <button id="blotter-tab-positions" type="button" onclick="switchBlotterTab('positions')"
+                class="subtab-active px-3 py-2.5 text-xs font-semibold transition">
                 Open Positions (<span id="paper-open-count" class="font-mono">0</span>)
               </button>
-              <button id="blotter-tab-bots" type="button" onclick="switchBlotterTab('bots')" class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
+              <button id="blotter-tab-bots" type="button" onclick="switchBlotterTab('bots')"
+                class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
                 Auto Bots (<span id="paper-bots-count" class="font-mono">0</span>)
               </button>
-              <button id="blotter-tab-pending" type="button" onclick="switchBlotterTab('pending')" class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
+              <button id="blotter-tab-pending" type="button" onclick="switchBlotterTab('pending')"
+                class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
                 Pending Limits (<span id="paper-pending-count" class="font-mono">0</span>)
               </button>
-              <button id="blotter-tab-ledger" type="button" onclick="switchBlotterTab('ledger')" class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
+              <button id="blotter-tab-ledger" type="button" onclick="switchBlotterTab('ledger')"
+                class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">
                 Closed Ledger (<span id="paper-ledger-count" class="font-mono">0</span>)
               </button>
             </div>
-            <a href="/api/v1/paper/export" class="text-[11px] font-mono text-slate-400 hover:text-white px-2 py-1 inline-flex items-center gap-1">
+            <a href="/api/v1/paper/export"
+              class="text-[11px] font-mono text-slate-400 hover:text-white px-2 py-1 inline-flex items-center gap-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
             </a>
           </div>
@@ -453,23 +712,33 @@
         <!-- Compact Header Toolbar + Summary Strip -->
         <div class="ts-panel p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5">
-            <select id="opt-underlying" onchange="refreshOptionChainAndPayoff()" class="ts-input px-2.5 py-1.5 text-xs font-mono font-semibold">
+            <select id="opt-underlying" onchange="refreshOptionChainAndPayoff()"
+              class="ts-input px-2.5 py-1.5 text-xs font-mono font-semibold">
               <option value="NIFTY 50">NIFTY 50</option>
               <option value="BANKNIFTY">BANKNIFTY</option>
               <option value="FINNIFTY">FINNIFTY</option>
             </select>
-            <span id="opt-source-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-300">SIMULATED</span>
+            <span id="opt-source-badge"
+              class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-300">SIMULATED</span>
             <div class="text-xs font-mono text-slate-400">
-              Spot <span id="opt-spot" class="text-white font-semibold">—</span> · Exp <span id="opt-expiry" class="text-slate-200">—</span>
+              Spot <span id="opt-spot" class="text-white font-semibold">—</span> · Exp <span id="opt-expiry"
+                class="text-slate-200">—</span>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
-            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Max Pain</span><span id="opt-max-pain" class="text-amber-300 font-semibold">—</span></div>
-            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Call Wall</span><span id="opt-call-wall" class="text-rose-400 font-semibold">—</span></div>
-            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Put Wall</span><span id="opt-put-wall" class="text-emerald-400 font-semibold">—</span></div>
-            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Straddle</span><span id="opt-straddle" class="text-white font-semibold">—</span> <span id="opt-range" class="text-[10px] text-slate-400">—</span></div>
-            <div><span class="text-slate-500 font-sans text-[11px] mr-1">PCR</span><span id="opt-pcr" class="text-white font-semibold">—</span> <span id="opt-sentiment" class="text-[10px] text-slate-400 ml-1">—</span></div>
+            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Max Pain</span><span id="opt-max-pain"
+                class="text-amber-300 font-semibold">—</span></div>
+            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Call Wall</span><span id="opt-call-wall"
+                class="text-rose-400 font-semibold">—</span></div>
+            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Put Wall</span><span id="opt-put-wall"
+                class="text-emerald-400 font-semibold">—</span></div>
+            <div><span class="text-slate-500 font-sans text-[11px] mr-1">Straddle</span><span id="opt-straddle"
+                class="text-white font-semibold">—</span> <span id="opt-range"
+                class="text-[10px] text-slate-400">—</span></div>
+            <div><span class="text-slate-500 font-sans text-[11px] mr-1">PCR</span><span id="opt-pcr"
+                class="text-white font-semibold">—</span> <span id="opt-sentiment"
+                class="text-[10px] text-slate-400 ml-1">—</span></div>
           </div>
         </div>
 
@@ -478,16 +747,23 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-xs font-semibold text-white mr-2">Strategy Payoff</span>
-              <button type="button" onclick="loadPayoffPreset('IRON_CONDOR')" class="ts-btn-ghost px-2.5 py-1 text-[11px]">Iron Condor</button>
-              <button type="button" onclick="loadPayoffPreset('SHORT_STRADDLE')" class="ts-btn-ghost px-2.5 py-1 text-[11px]">Short Straddle</button>
-              <button type="button" onclick="loadPayoffPreset('SHORT_STRANGLE')" class="ts-btn-ghost px-2.5 py-1 text-[11px]">Short Strangle</button>
-              <button type="button" onclick="loadPayoffPreset('BULL_CALL_SPREAD')" class="ts-btn-ghost px-2.5 py-1 text-[11px]">Bull Call</button>
-              <button type="button" onclick="loadPayoffPreset('BEAR_PUT_SPREAD')" class="ts-btn-ghost px-2.5 py-1 text-[11px]">Bear Put</button>
+              <button type="button" onclick="loadPayoffPreset('IRON_CONDOR')"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px]">Iron Condor</button>
+              <button type="button" onclick="loadPayoffPreset('SHORT_STRADDLE')"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px]">Short Straddle</button>
+              <button type="button" onclick="loadPayoffPreset('SHORT_STRANGLE')"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px]">Short Strangle</button>
+              <button type="button" onclick="loadPayoffPreset('BULL_CALL_SPREAD')"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px]">Bull Call</button>
+              <button type="button" onclick="loadPayoffPreset('BEAR_PUT_SPREAD')"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px]">Bear Put</button>
             </div>
             <div class="flex items-center gap-2">
               <label class="text-[11px] text-slate-400">Lots</label>
-              <input id="opt-lots" type="number" min="1" max="50" value="1" onchange="computeCurrentPayoff()" class="ts-input w-16 px-2 py-1 text-xs font-mono text-center" />
-              <button id="btn-deploy-options-paper" type="button" onclick="deployOptionsToPaper()" class="ts-btn-primary px-3 py-1.5 text-xs">
+              <input id="opt-lots" type="number" min="1" max="50" value="1" onchange="computeCurrentPayoff()"
+                class="ts-input w-16 px-2 py-1 text-xs font-mono text-center" />
+              <button id="btn-deploy-options-paper" type="button" onclick="deployOptionsToPaper()"
+                class="ts-btn-primary px-3 py-1.5 text-xs">
                 Deploy Legs to Paper
               </button>
             </div>
@@ -498,7 +774,8 @@
               <canvas id="payoffChart"></canvas>
             </div>
             <div class="lg:col-span-5 space-y-2.5">
-              <div id="payoff-strategy-title" class="text-xs font-semibold text-white font-mono">Iron Condor · NIFTY 50</div>
+              <div id="payoff-strategy-title" class="text-xs font-semibold text-white font-mono">Iron Condor · NIFTY 50
+              </div>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
                   <div class="text-[10px] text-slate-500">Max Profit</div>
@@ -510,7 +787,8 @@
                 </div>
                 <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
                   <div class="text-[10px] text-slate-500">Breakevens · POP</div>
-                  <div class="font-mono text-white mt-0.5"><span id="payoff-breakevens">—</span> · <span id="payoff-pop" class="text-blue-400">—</span></div>
+                  <div class="font-mono text-white mt-0.5"><span id="payoff-breakevens">—</span> · <span id="payoff-pop"
+                      class="text-blue-400">—</span></div>
                 </div>
                 <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
                   <div class="text-[10px] text-slate-500">Est. Margin</div>
@@ -527,7 +805,9 @@
         <div class="ts-panel overflow-hidden">
           <div class="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between text-xs">
             <span class="font-semibold text-white">Strike-by-Strike Option Chain</span>
-            <span class="text-[11px] text-slate-400">Hover any strike price and click <strong class="text-emerald-400">B</strong> / <strong class="text-rose-400">S</strong> to build a custom multi-leg payoff</span>
+            <span class="text-[11px] text-slate-400">Hover any strike price and click <strong
+                class="text-emerald-400">B</strong> / <strong class="text-rose-400">S</strong> to build a custom
+              multi-leg payoff</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full font-mono text-xs">
@@ -558,13 +838,16 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-base font-semibold text-white">Risk Guardian &amp; Behavioral Coach</h1>
-            <p class="text-xs text-slate-400">Live emotional discipline telemetry, drawdown circuit breaker, and IST session analytics</p>
+            <p class="text-xs text-slate-400">Live emotional discipline telemetry, drawdown circuit breaker, and IST
+              session analytics</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openLogTradeDrawer()" class="ts-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5">
+            <button type="button" onclick="openLogTradeDrawer()"
+              class="ts-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log Trade
             </button>
-            <button type="button" onclick="simulateRevengeTrading()" class="ts-btn-ghost px-3 py-1.5 text-xs text-amber-300 border-amber-500/25">
+            <button type="button" onclick="simulateRevengeTrading()"
+              class="ts-btn-ghost px-3 py-1.5 text-xs text-amber-300 border-amber-500/25">
               Simulate Tilt Alert
             </button>
             <button type="button" onclick="resetRiskState()" class="ts-btn-ghost px-2.5 py-1.5 text-xs">
@@ -580,11 +863,14 @@
             <div class="relative w-32 h-32 flex-shrink-0">
               <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
                 <circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.07)" stroke-width="6" fill="none" />
-                <circle id="score-circle" cx="60" cy="60" r="52" stroke="#22c55e" stroke-width="6" stroke-linecap="round" fill="none" stroke-dasharray="326.73" stroke-dashoffset="0" style="transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;" />
+                <circle id="score-circle" cx="60" cy="60" r="52" stroke="#22c55e" stroke-width="6"
+                  stroke-linecap="round" fill="none" stroke-dasharray="326.73" stroke-dashoffset="0"
+                  style="transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;" />
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
                 <span id="score-number" class="text-2xl font-bold font-mono text-white">100</span>
-                <span id="risk-badge" class="mt-0.5 px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">SAFE</span>
+                <span id="risk-badge"
+                  class="mt-0.5 px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">SAFE</span>
               </div>
             </div>
             <div class="flex-1 min-w-0 space-y-2.5">
@@ -610,7 +896,8 @@
                 <div class="text-xs font-semibold text-white">Capital &amp; Drawdown Shield</div>
                 <div id="val-capital-badge" class="text-[11px] font-mono text-slate-400 mt-0.5">Capital ₹5,00,000</div>
               </div>
-              <button type="button" onclick="togglePortfolioSettings()" class="ts-btn-ghost px-2.5 py-1 text-[11px] inline-flex items-center gap-1">
+              <button type="button" onclick="togglePortfolioSettings()"
+                class="ts-btn-ghost px-2.5 py-1 text-[11px] inline-flex items-center gap-1">
                 <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Edit Limits
               </button>
             </div>
@@ -628,22 +915,28 @@
 
             <div class="space-y-1.5">
               <div class="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                <div id="pnl-bar" class="h-full rounded-full bg-blue-500 transition-all duration-500" style="width: 0%;"></div>
+                <div id="pnl-bar" class="h-full rounded-full bg-blue-500 transition-all duration-500"
+                  style="width: 0%;"></div>
               </div>
-              <div id="val-drawdown-note" class="text-[11px] text-slate-400">Circuit breaker triggers at 5.0% equity loss (-₹25,000)</div>
+              <div id="val-drawdown-note" class="text-[11px] text-slate-400">Circuit breaker triggers at 5.0% equity
+                loss (-₹25,000)</div>
             </div>
 
             <!-- Inline Collapsible Settings Form -->
-            <form id="portfolio-settings-form" onsubmit="savePortfolioSettings(event)" class="hidden pt-2 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <form id="portfolio-settings-form" onsubmit="savePortfolioSettings(event)"
+              class="hidden pt-2 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Personal Capital (₹)</label>
-                <input id="settings-capital-input" type="number" min="10000" step="10000" value="500000" required class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                <input id="settings-capital-input" type="number" min="10000" step="10000" value="500000" required
+                  class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Max Daily Loss (₹)</label>
-                <input id="settings-drawdown-input" type="number" min="500" step="500" value="25000" required class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                <input id="settings-drawdown-input" type="number" min="500" step="500" value="25000" required
+                  class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
               </div>
-              <button id="btn-save-settings" type="submit" class="ts-btn-primary py-1.5 px-3 text-xs">Save Limits</button>
+              <button id="btn-save-settings" type="submit" class="ts-btn-primary py-1.5 px-3 text-xs">Save
+                Limits</button>
             </form>
           </div>
         </div>
@@ -652,11 +945,16 @@
         <div id="coach-analytics-section" class="ts-panel overflow-hidden">
           <div class="px-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1">
-              <button id="risk-subtab-journal" type="button" onclick="switchRiskSubTab('journal')" class="subtab-active px-3 py-2.5 text-xs font-semibold transition">Trade Journal &amp; History</button>
-              <button id="risk-subtab-analytics" type="button" onclick="switchRiskSubTab('analytics')" class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">Session Analytics &amp; Drift</button>
-              <button id="risk-subtab-coach" type="button" onclick="switchRiskSubTab('coach')" class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">EOD AI Trading Coach</button>
+              <button id="risk-subtab-journal" type="button" onclick="switchRiskSubTab('journal')"
+                class="subtab-active px-3 py-2.5 text-xs font-semibold transition">Trade Journal &amp; History</button>
+              <button id="risk-subtab-analytics" type="button" onclick="switchRiskSubTab('analytics')"
+                class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">Session Analytics &amp;
+                Drift</button>
+              <button id="risk-subtab-coach" type="button" onclick="switchRiskSubTab('coach')"
+                class="subtab-inactive px-3 py-2.5 text-xs font-medium transition">EOD AI Trading Coach</button>
             </div>
-            <a href="/api/v1/risk/export" class="text-[11px] font-mono text-slate-400 hover:text-white px-2 py-1 inline-flex items-center gap-1">
+            <a href="/api/v1/risk/export"
+              class="text-[11px] font-mono text-slate-400 hover:text-white px-2 py-1 inline-flex items-center gap-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Journal CSV
             </a>
           </div>
@@ -739,7 +1037,8 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-xs font-semibold text-white">End-of-Day AI Trading Coach</div>
-                <div class="text-[11px] text-slate-400">Diagnoses tilt leakage, mistake clusters, and tomorrow's pre-market rules in your preferred language</div>
+                <div class="text-[11px] text-slate-400">Diagnoses tilt leakage, mistake clusters, and tomorrow's
+                  pre-market rules in your preferred language</div>
               </div>
               <div class="flex items-center gap-2">
                 <select id="coach-lang" class="ts-input px-2.5 py-1.5 text-xs">
@@ -748,15 +1047,19 @@
                   <option value="gu">Gujarati (ગુજરાતી)</option>
                   <option value="mr">Marathi (मराठी)</option>
                 </select>
-                <button id="btn-generate-debrief" type="button" onclick="generateCoachDebrief()" class="ts-btn-primary px-3.5 py-1.5 text-xs">
+                <button id="btn-generate-debrief" type="button" onclick="generateCoachDebrief()"
+                  class="ts-btn-primary px-3.5 py-1.5 text-xs">
                   Generate Debrief
                 </button>
               </div>
             </div>
 
-            <div class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] flex items-center justify-between gap-3">
-              <div id="coach-verdict" class="text-sm font-medium text-white">Click "Generate Debrief" to run an AI diagnosis of your journal &amp; paper ledger.</div>
-              <span id="coach-model-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-400 flex-shrink-0">ready</span>
+            <div
+              class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] flex items-center justify-between gap-3">
+              <div id="coach-verdict" class="text-sm font-medium text-white">Click "Generate Debrief" to run an AI
+                diagnosis of your journal &amp; paper ledger.</div>
+              <span id="coach-model-badge"
+                class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-400 flex-shrink-0">ready</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -774,7 +1077,9 @@
               </div>
             </div>
 
-            <div id="coach-vernacular" class="p-3.5 rounded-lg bg-blue-500/[0.06] border border-blue-500/20 text-xs text-slate-200 leading-relaxed"></div>
+            <div id="coach-vernacular"
+              class="p-3.5 rounded-lg bg-blue-500/[0.06] border border-blue-500/20 text-xs text-slate-200 leading-relaxed">
+            </div>
           </div>
         </div>
       </section>
@@ -788,25 +1093,31 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h1 class="text-sm font-semibold text-white">Conversational Strategy Backtesting</h1>
-              <p class="text-[11px] text-slate-400">Compile plain-English Long or Short rules (VWAP, SuperTrend, MACD, Bollinger, EMA, RSI, IST windows) into vectorized backtests</p>
+              <p class="text-[11px] text-slate-400">Compile plain-English Long or Short rules (VWAP, SuperTrend, MACD,
+                Bollinger, EMA, RSI, IST windows) into vectorized backtests</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <select id="backtest-source" onchange="onBacktestSourceChange()" class="ts-input px-2.5 py-1.5 text-xs font-mono">
+              <select id="backtest-source" onchange="onBacktestSourceChange()"
+                class="ts-input px-2.5 py-1.5 text-xs font-mono">
                 <option value="sample">Sample NIFTY 5m</option>
                 <option value="upstox">Upstox Real History</option>
                 <option value="csv">Upload OHLCV CSV</option>
               </select>
               <label id="backtest-csv-label" class="hidden ts-btn-ghost px-2.5 py-1.5 text-xs cursor-pointer">
                 Choose CSV
-                <input id="backtest-csv-input" type="file" accept=".csv" onchange="handleBacktestCsvSelect(this)" class="hidden" />
+                <input id="backtest-csv-input" type="file" accept=".csv" onchange="handleBacktestCsvSelect(this)"
+                  class="hidden" />
               </label>
-              <button id="btn-clear-csv" type="button" onclick="clearBacktestCsv()" class="hidden text-xs text-rose-400 hover:text-rose-300 px-1.5">Clear CSV</button>
-              <span id="backtest-csv-status" class="text-[11px] font-mono text-slate-500">Sample NIFTY 5m (3,000 bars)</span>
+              <button id="btn-clear-csv" type="button" onclick="clearBacktestCsv()"
+                class="hidden text-xs text-rose-400 hover:text-rose-300 px-1.5">Clear CSV</button>
+              <span id="backtest-csv-status" class="text-[11px] font-mono text-slate-500">Sample NIFTY 5m (3,000
+                bars)</span>
             </div>
           </div>
 
           <!-- Optional Upstox Real History Bar -->
-          <div id="backtest-upstox-controls" class="hidden flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] text-xs">
+          <div id="backtest-upstox-controls"
+            class="hidden flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] text-xs">
             <span class="text-[11px] text-slate-400">Upstox History:</span>
             <select id="backtest-upstox-symbol" class="ts-input px-2 py-1 text-xs font-mono">
               <option value="NIFTY 50">NIFTY 50</option>
@@ -829,24 +1140,42 @@
           </div>
 
           <div class="flex flex-col sm:flex-row gap-2">
-            <input id="backtest-input" type="text" value="Buy NIFTY when price crosses above VWAP and RSI < 65 with 0.8% SL and 1.6% target" class="ts-input flex-1 px-3 py-2 text-xs font-mono" />
+            <input id="backtest-input" type="text"
+              value="Buy NIFTY when price crosses above VWAP and RSI < 65 with 0.8% SL and 1.6% target"
+              class="ts-input flex-1 px-3 py-2 text-xs font-mono" />
             <div class="flex items-center gap-2 flex-shrink-0">
-              <button id="btn-run-backtest" type="button" onclick="executeBacktest()" class="ts-btn-primary px-4 py-2 text-xs">Run Backtest</button>
-              <button id="btn-save-strategy" type="button" onclick="saveCurrentStrategy()" class="ts-btn-ghost px-3 py-2 text-xs">Save</button>
-              <button id="btn-deploy-paper" type="button" onclick="deployFromBacktest()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">Deploy Paper</button>
+              <button id="btn-run-backtest" type="button" onclick="executeBacktest()"
+                class="ts-btn-primary px-4 py-2 text-xs">Run Backtest</button>
+              <button id="btn-save-strategy" type="button" onclick="saveCurrentStrategy()"
+                class="ts-btn-ghost px-3 py-2 text-xs">Save</button>
+              <button id="btn-deploy-paper" type="button" onclick="deployFromBacktest()"
+                class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">Deploy
+                Paper</button>
             </div>
           </div>
 
           <!-- Quick Strategy Chips + Compiled AST Preview -->
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <button type="button" onclick="setBacktestPrompt('Buy NIFTY when price crosses above VWAP and RSI < 65 with 0.8% SL and 1.6% target')" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">VWAP Long</button>
-              <button type="button" onclick="setBacktestPrompt('Short NIFTY when SuperTrend is bearish and price < VWAP between 09:30 and 14:30 with 0.6% SL')" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">SuperTrend Short</button>
-              <button type="button" onclick="setBacktestPrompt('Buy NIFTY when EMA 9 crosses above EMA 20 and MACD > MACD signal')" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">EMA + MACD</button>
-              <button type="button" onclick="setBacktestPrompt('Buy NIFTY when RSI < 32 and price < lower Bollinger band')" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">BB Mean Reversion</button>
+              <button type="button"
+                onclick="setBacktestPrompt('Buy NIFTY when price crosses above VWAP and RSI < 65 with 0.8% SL and 1.6% target')"
+                class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">VWAP Long</button>
+              <button type="button"
+                onclick="setBacktestPrompt('Short NIFTY when SuperTrend is bearish and price < VWAP between 09:30 and 14:30 with 0.6% SL')"
+                class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">SuperTrend
+                Short</button>
+              <button type="button"
+                onclick="setBacktestPrompt('Buy NIFTY when EMA 9 crosses above EMA 20 and MACD > MACD signal')"
+                class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">EMA + MACD</button>
+              <button type="button"
+                onclick="setBacktestPrompt('Buy NIFTY when RSI < 32 and price < lower Bollinger band')"
+                class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300">BB Mean
+                Reversion</button>
             </div>
             <div id="compiled-rule-card" class="flex flex-wrap items-center gap-2 text-[11px]">
-              <span id="compiled-direction-badge" class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">LONG · BUY</span>
+              <span id="compiled-direction-badge"
+                class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">LONG
+                · BUY</span>
               <span id="compiled-conditions-text" class="font-mono text-slate-300">Ready to compile</span>
               <span id="compiled-meta-badge" class="text-[10px] font-mono text-slate-500">Quant AST</span>
             </div>
@@ -889,13 +1218,15 @@
               <span id="backtest-candle-badge" class="text-[10px] font-mono text-slate-400">—</span>
             </div>
             <div class="h-[250px]"><canvas id="equityChart"></canvas></div>
-            <div id="backtest-disclaimer" class="text-[10px] text-slate-500 pt-1">Historical backtest results are hypothetical and do not guarantee future performance.</div>
+            <div id="backtest-disclaimer" class="text-[10px] text-slate-500 pt-1">Historical backtest results are
+              hypothetical and do not guarantee future performance.</div>
           </div>
 
           <div class="lg:col-span-4 ts-panel p-4 flex flex-col space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold text-white">Saved Strategy Library</span>
-              <span id="saved-strategies-count" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300">0</span>
+              <span id="saved-strategies-count"
+                class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300">0</span>
             </div>
             <div id="saved-strategies-list" class="space-y-2 overflow-y-auto max-h-[270px] pr-1"></div>
           </div>
@@ -905,13 +1236,15 @@
         <div class="ts-panel overflow-hidden">
           <div class="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between">
             <span class="text-xs font-semibold text-white">Simulated Trade Audit Log</span>
-            <button type="button" onclick="exportBacktestTradesCsv()" class="text-[11px] font-mono text-slate-400 hover:text-white inline-flex items-center gap-1">
+            <button type="button" onclick="exportBacktestTradesCsv()"
+              class="text-[11px] font-mono text-slate-400 hover:text-white inline-flex items-center gap-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
             </button>
           </div>
           <div class="overflow-x-auto max-h-[280px]">
             <table class="w-full font-mono text-xs">
-              <thead class="text-[10px] uppercase text-slate-500 border-b border-white/[0.06] bg-[#0c0f16] sticky top-0">
+              <thead
+                class="text-[10px] uppercase text-slate-500 border-b border-white/[0.06] bg-[#0c0f16] sticky top-0">
                 <tr>
                   <th class="px-3 py-2 text-left">ID / Side</th>
                   <th class="px-3 py-2 text-left">Entry</th>
@@ -932,14 +1265,17 @@
       <!-- ================================================================== -->
       <!-- WORKSPACE 5: GEMINI FLASH AI COPILOT (FORMATTED MARKDOWN STREAM)   -->
       <!-- ================================================================== -->
-      <section id="tab-copilot" class="hidden max-w-4xl mx-auto h-[calc(100vh-96px)] flex flex-col ts-panel overflow-hidden">
+      <section id="tab-copilot"
+        class="hidden max-w-4xl mx-auto h-[calc(100vh-96px)] flex flex-col ts-panel overflow-hidden">
         <!-- Copilot Header -->
-        <div class="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-[#0c0f16]">
+        <div
+          class="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-[#0c0f16]">
           <div class="flex items-center gap-2">
             <i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i>
             <div>
               <div class="text-xs font-semibold text-white">Gemini Flash Copilot</div>
-              <div class="text-[10px] text-slate-500">Live NSE Spot, PCR &amp; IV context · SEBI Guardrails Enabled</div>
+              <div class="text-[10px] text-slate-500">Live NSE Spot, PCR &amp; IV context · SEBI Guardrails Enabled
+              </div>
             </div>
           </div>
           <select id="chat-lang" class="ts-input px-2.5 py-1 text-xs">
@@ -955,20 +1291,35 @@
           <div class="p-4 rounded-xl bg-[#0c0f16] border border-white/[0.06] space-y-2">
             <div class="text-xs font-semibold text-white">Personal Quantitative &amp; Risk Assistant</div>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Ask about NIFTY/BANKNIFTY options Greeks, hedging frameworks, volatility skew, or behavioral tilt recovery. TradeSense AI enforces strict SEBI educational guardrails and never provides direct buy/sell stock tips.
+              Ask about NIFTY/BANKNIFTY options Greeks, hedging frameworks, volatility skew, or behavioral tilt
+              recovery. TradeSense AI enforces strict SEBI educational guardrails and never provides direct buy/sell
+              stock tips.
             </p>
             <div class="flex flex-wrap gap-1.5 pt-1">
-              <button type="button" onclick="insertPrompt('Explain Theta vs Delta Greeks impact on a weekly NIFTY Iron Condor right now')" class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">Theta vs Delta Greeks</button>
-              <button type="button" onclick="insertPrompt('How do I calculate safe F&O position sizing for ₹5,00,000 capital with 1% risk per trade?')" class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">1% Position Sizing Math</button>
-              <button type="button" onclick="insertPrompt('What does the current NIFTY PCR and ATM IV indicate for intraday option sellers?')" class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">Current PCR &amp; IV Read</button>
+              <button type="button"
+                onclick="insertPrompt('Explain Theta vs Delta Greeks impact on a weekly NIFTY Iron Condor right now')"
+                class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">Theta
+                vs Delta Greeks</button>
+              <button type="button"
+                onclick="insertPrompt('How do I calculate safe F&O position sizing for ₹5,00,000 capital with 1% risk per trade?')"
+                class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">1%
+                Position Sizing Math</button>
+              <button type="button"
+                onclick="insertPrompt('What does the current NIFTY PCR and ATM IV indicate for intraday option sellers?')"
+                class="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[11px] text-slate-300 transition">Current
+                PCR &amp; IV Read</button>
             </div>
           </div>
         </div>
 
         <!-- Composer -->
-        <form id="chat-form" onsubmit="sendChatMessage(event)" class="p-3 border-t border-white/[0.06] bg-[#0c0f16] flex items-center gap-2">
-          <input id="chat-input" type="text" placeholder="Ask about risk sizing, option Greeks, volatility, or hedging..." required class="ts-input flex-1 px-3 py-2 text-xs" />
-          <button id="chat-send-btn" type="submit" class="ts-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+        <form id="chat-form" onsubmit="sendChatMessage(event)"
+          class="p-3 border-t border-white/[0.06] bg-[#0c0f16] flex items-center gap-2">
+          <input id="chat-input" type="text"
+            placeholder="Ask about risk sizing, option Greeks, volatility, or hedging..." required
+            class="ts-input flex-1 px-3 py-2 text-xs" />
+          <button id="chat-send-btn" type="submit"
+            class="ts-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <span>Send</span>
             <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
           </button>
@@ -982,7 +1333,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 class="text-base font-semibold text-white">Vernacular Multimodal Filing Analyzer</h1>
-            <p class="text-xs text-slate-400">Extract EBITDA margin bps, management guidance, and regional language briefs from NSE PDF filings or CEO transcripts</p>
+            <p class="text-xs text-slate-400">Extract EBITDA margin bps, management guidance, and regional language
+              briefs from NSE PDF filings or CEO transcripts</p>
           </div>
           <div class="flex items-center gap-2">
             <select id="research-lang" class="ts-input px-2.5 py-1.5 text-xs">
@@ -991,7 +1343,8 @@
               <option value="gu">Gujarati (ગુજરાતી)</option>
               <option value="mr">Marathi (मराठी)</option>
             </select>
-            <button type="button" onclick="loadSampleFiling(0)" class="ts-btn-ghost px-3 py-1.5 text-xs">Load Sample Filing</button>
+            <button type="button" onclick="loadSampleFiling(0)" class="ts-btn-ghost px-3 py-1.5 text-xs">Load Sample
+              Filing</button>
           </div>
         </div>
 
@@ -1000,30 +1353,42 @@
           <!-- Left: Input Panel -->
           <div class="lg:col-span-5 ts-panel p-4 space-y-3">
             <div class="flex p-1 rounded-lg bg-[#0b0e14] border border-white/[0.06]">
-              <button id="btn-mode-filing" type="button" onclick="switchResearchMode('filing')" class="flex-1 py-1.5 text-xs font-semibold rounded-md bg-white/[0.08] text-white transition">Corporate Filing / PDF</button>
-              <button id="btn-mode-interview" type="button" onclick="switchResearchMode('interview')" class="flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition">CEO / YouTube Transcript</button>
+              <button id="btn-mode-filing" type="button" onclick="switchResearchMode('filing')"
+                class="flex-1 py-1.5 text-xs font-semibold rounded-md bg-white/[0.08] text-white transition">Corporate
+                Filing / PDF</button>
+              <button id="btn-mode-interview" type="button" onclick="switchResearchMode('interview')"
+                class="flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition">CEO
+                / YouTube Transcript</button>
             </div>
 
             <!-- Mode 1: Filing Upload / Text -->
             <div id="research-panel-filing" class="space-y-3">
-              <div id="filing-dropzone" ondragover="handleFilingDragOver(event)" ondragleave="handleFilingDragLeave()" ondrop="handleFilingDrop(event)" onclick="document.getElementById('filing-file-input').click()" class="p-4 rounded-lg border border-dashed border-white/15 hover:border-blue-500/50 bg-[#0b0e14] text-center cursor-pointer transition space-y-1">
+              <div id="filing-dropzone" ondragover="handleFilingDragOver(event)" ondragleave="handleFilingDragLeave()"
+                ondrop="handleFilingDrop(event)" onclick="document.getElementById('filing-file-input').click()"
+                class="p-4 rounded-lg border border-dashed border-white/15 hover:border-blue-500/50 bg-[#0b0e14] text-center cursor-pointer transition space-y-1">
                 <i data-lucide="upload-cloud" class="w-5 h-5 text-slate-400 mx-auto"></i>
                 <div class="text-xs font-medium text-slate-200">Drop NSE/BSE PDF or TXT filing here</div>
-                <div id="filing-upload-status" class="text-[11px] text-slate-500">Extracts text via pypdf directly on your machine</div>
-                <input id="filing-file-input" type="file" accept=".pdf,.txt" onchange="handleFilingFileUpload(this)" class="hidden" />
+                <div id="filing-upload-status" class="text-[11px] text-slate-500">Extracts text via pypdf directly on
+                  your machine</div>
+                <input id="filing-file-input" type="file" accept=".pdf,.txt" onchange="handleFilingFileUpload(this)"
+                  class="hidden" />
               </div>
 
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Company Name / Symbol</label>
-                <input id="filing-company-input" type="text" placeholder="e.g. RELIANCE, TCS, HDFCBANK" class="ts-input w-full px-2.5 py-1.5 text-xs" />
+                <input id="filing-company-input" type="text" placeholder="e.g. RELIANCE, TCS, HDFCBANK"
+                  class="ts-input w-full px-2.5 py-1.5 text-xs" />
               </div>
 
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Or Paste Filing Excerpt</label>
-                <textarea id="filing-text" rows="6" placeholder="Paste Q3/Q4 results commentary, capex notice, or exchange filing..." class="ts-input w-full px-2.5 py-2 text-xs leading-relaxed"></textarea>
+                <textarea id="filing-text" rows="6"
+                  placeholder="Paste Q3/Q4 results commentary, capex notice, or exchange filing..."
+                  class="ts-input w-full px-2.5 py-2 text-xs leading-relaxed"></textarea>
               </div>
 
-              <button id="btn-analyze-filing" type="button" onclick="analyzeFilingText()" class="w-full py-2 text-xs ts-btn-primary">Analyze Filing</button>
+              <button id="btn-analyze-filing" type="button" onclick="analyzeFilingText()"
+                class="w-full py-2 text-xs ts-btn-primary">Analyze Filing</button>
             </div>
 
             <!-- Mode 2: CEO / Interview Transcript -->
@@ -1031,22 +1396,27 @@
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Company</label>
-                  <input id="interview-company" type="text" placeholder="e.g. Infosys" class="ts-input w-full px-2.5 py-1.5 text-xs" />
+                  <input id="interview-company" type="text" placeholder="e.g. Infosys"
+                    class="ts-input w-full px-2.5 py-1.5 text-xs" />
                 </div>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Executive</label>
-                  <input id="interview-exec" type="text" placeholder="MD &amp; CEO" class="ts-input w-full px-2.5 py-1.5 text-xs" />
+                  <input id="interview-exec" type="text" placeholder="MD &amp; CEO"
+                    class="ts-input w-full px-2.5 py-1.5 text-xs" />
                 </div>
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">YouTube / Concall Link (Optional)</label>
-                <input id="interview-url" type="url" placeholder="https://youtube.com/watch?v=..." class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+                <input id="interview-url" type="url" placeholder="https://youtube.com/watch?v=..."
+                  class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 mb-1">Interview / Concall Transcript</label>
-                <textarea id="interview-transcript" rows="6" placeholder="Paste management Q&amp;A transcript..." class="ts-input w-full px-2.5 py-2 text-xs leading-relaxed"></textarea>
+                <textarea id="interview-transcript" rows="6" placeholder="Paste management Q&amp;A transcript..."
+                  class="ts-input w-full px-2.5 py-2 text-xs leading-relaxed"></textarea>
               </div>
-              <button id="btn-analyze-interview" type="button" onclick="analyzeInterviewTranscript()" class="w-full py-2 text-xs ts-btn-primary">Analyze Interview</button>
+              <button id="btn-analyze-interview" type="button" onclick="analyzeInterviewTranscript()"
+                class="w-full py-2 text-xs ts-btn-primary">Analyze Interview</button>
             </div>
           </div>
 
@@ -1054,12 +1424,15 @@
           <div class="lg:col-span-7 ts-panel p-4 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
               <div id="res-company" class="text-sm font-semibold text-white">Awaiting Filing or Transcript</div>
-              <span id="res-margin-badge" class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-white/[0.06] text-slate-400">Ready</span>
+              <span id="res-margin-badge"
+                class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-white/[0.06] text-slate-400">Ready</span>
             </div>
 
             <div class="p-3 rounded-lg bg-[#0c0f16] border border-white/[0.06] space-y-1">
-              <div class="text-[10px] uppercase tracking-wider text-slate-500">Operating Margin &amp; EBITDA Impact</div>
-              <p id="res-margin-impact" class="text-xs text-slate-200 leading-relaxed">Upload an NSE/BSE PDF or click "Load Sample Filing" to extract margin bps delta and management guidance.</p>
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Operating Margin &amp; EBITDA Impact
+              </div>
+              <p id="res-margin-impact" class="text-xs text-slate-200 leading-relaxed">Upload an NSE/BSE PDF or click
+                "Load Sample Filing" to extract margin bps delta and management guidance.</p>
             </div>
 
             <div class="space-y-1.5">
@@ -1079,45 +1452,58 @@
       </section>
 
       <!-- Subtle Statutory Regulatory Notice -->
-      <footer class="max-w-[1440px] mx-auto pt-3 pb-2 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
-        <span>Statutory Regulatory Notice: TradeSense AI is a personal quantitative risk, paper-trading, and educational research workstation. Not a SEBI-registered Investment Adviser or Research Analyst.</span>
+      <footer
+        class="max-w-[1440px] mx-auto pt-3 pb-2 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+        <span>Statutory Regulatory Notice: TradeSense AI is a personal quantitative risk, paper-trading, and educational
+          research workstation. Not a SEBI-registered Investment Adviser or Research Analyst.</span>
         <span class="font-mono">Shortcuts: 1–6 Tabs · ⌘K Palette · R Refresh · [ Sidebar</span>
       </footer>
     </main>
   </div>
 
   <!-- ==================== MOBILE BOTTOM NAVIGATION BAR ==================== -->
-  <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-[#0c0f16]/95 backdrop-blur border-t border-white/[0.08] grid grid-cols-6 z-30">
-    <button id="mob-tab-paper" type="button" onclick="switchTab('paper')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-blue-400 font-semibold">
+  <nav id="mobile-bottom-nav"
+    class="md:hidden fixed bottom-0 inset-x-0 bg-[#0c0f16]/95 backdrop-blur border-t border-white/[0.08] grid grid-cols-6 z-30">
+    <button id="mob-tab-paper" type="button" onclick="switchTab('paper')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-blue-400 font-semibold">
       <i data-lucide="candlestick-chart" class="w-4 h-4 mb-0.5"></i>Paper
     </button>
-    <button id="mob-tab-options" type="button" onclick="switchTab('options')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+    <button id="mob-tab-options" type="button" onclick="switchTab('options')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="layers" class="w-4 h-4 mb-0.5"></i>Chain
     </button>
-    <button id="mob-tab-guardian" type="button" onclick="switchTab('guardian')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+    <button id="mob-tab-guardian" type="button" onclick="switchTab('guardian')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="shield-check" class="w-4 h-4 mb-0.5"></i>Risk
     </button>
-    <button id="mob-tab-backtest" type="button" onclick="switchTab('backtest')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+    <button id="mob-tab-backtest" type="button" onclick="switchTab('backtest')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="flask-conical" class="w-4 h-4 mb-0.5"></i>Test
     </button>
-    <button id="mob-tab-copilot" type="button" onclick="switchTab('copilot')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+    <button id="mob-tab-copilot" type="button" onclick="switchTab('copilot')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="sparkles" class="w-4 h-4 mb-0.5"></i>AI
     </button>
-    <button id="mob-tab-research" type="button" onclick="switchTab('research')" class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+    <button id="mob-tab-research" type="button" onclick="switchTab('research')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="file-text" class="w-4 h-4 mb-0.5"></i>Docs
     </button>
   </nav>
+  </div><!-- /#app-shell -->
 
   <!-- ==================== SLIDE-OVER DRAWER: + LOG MANUAL TRADE ==================== -->
   <div id="log-trade-drawer" class="hidden fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-xs">
-    <div class="w-full max-w-md bg-[#10131a] border-l border-white/[0.08] h-full p-5 flex flex-col justify-between overflow-y-auto">
+    <div
+      class="w-full max-w-md bg-[#10131a] border-l border-white/[0.08] h-full p-5 flex flex-col justify-between overflow-y-auto">
       <div class="space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
           <div>
             <div class="text-sm font-semibold text-white">Log Manual Trade</div>
-            <div class="text-[11px] text-slate-400">Persists to local SQLite journal &amp; updates Risk Guardian live</div>
+            <div class="text-[11px] text-slate-400">Persists to local SQLite journal &amp; updates Risk Guardian live
+            </div>
           </div>
-          <button type="button" onclick="closeLogTradeDrawer()" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
+          <button type="button" onclick="closeLogTradeDrawer()"
+            class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -1125,7 +1511,8 @@
         <form id="manual-trade-form" onsubmit="submitManualTrade(event)" class="space-y-3">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Symbol</label>
-            <input id="order-symbol" type="text" placeholder="e.g. NIFTY24200CE" required class="ts-input w-full px-3 py-2 text-xs font-mono uppercase" />
+            <input id="order-symbol" type="text" placeholder="e.g. NIFTY24200CE" required
+              class="ts-input w-full px-3 py-2 text-xs font-mono uppercase" />
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -1137,22 +1524,26 @@
             </div>
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Quantity</label>
-              <input id="order-qty" type="number" min="1" value="50" required class="ts-input w-full px-3 py-2 text-xs font-mono" />
+              <input id="order-qty" type="number" min="1" value="50" required
+                class="ts-input w-full px-3 py-2 text-xs font-mono" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Execution Price (₹)</label>
-              <input id="order-price" type="number" step="0.05" min="0.05" value="150" required class="ts-input w-full px-3 py-2 text-xs font-mono" />
+              <input id="order-price" type="number" step="0.05" min="0.05" value="150" required
+                class="ts-input w-full px-3 py-2 text-xs font-mono" />
             </div>
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Capital Allocated (₹)</label>
-              <input id="order-capital" type="number" step="100" min="1" placeholder="Auto (Qty × Price)" class="ts-input w-full px-3 py-2 text-xs font-mono" />
+              <input id="order-capital" type="number" step="100" min="1" placeholder="Auto (Qty × Price)"
+                class="ts-input w-full px-3 py-2 text-xs font-mono" />
             </div>
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Realized P&amp;L (₹, negative for loss)</label>
-            <input id="order-pnl" type="number" step="1" placeholder="0" class="ts-input w-full px-3 py-2 text-xs font-mono" />
+            <input id="order-pnl" type="number" step="1" placeholder="0"
+              class="ts-input w-full px-3 py-2 text-xs font-mono" />
           </div>
           <button type="submit" class="w-full py-2.5 text-xs ts-btn-primary">Record Trade &amp; Evaluate Risk</button>
         </form>
@@ -1161,14 +1552,17 @@
   </div>
 
   <!-- ==================== BROKER, WATCHLIST, ALERTS & BACKUP MODAL ==================== -->
-  <div id="broker-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+  <div id="broker-modal"
+    class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
     <div class="w-full max-w-2xl max-h-[88vh] overflow-y-auto ts-panel p-5 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
         <div>
           <div class="text-sm font-semibold text-white">Upstox Feed, NSE Watchlist &amp; Local Backup</div>
-          <div class="text-[11px] text-slate-400">Active Provider: <span id="broker-modal-active" class="font-mono text-white">MOCK</span></div>
+          <div class="text-[11px] text-slate-400">Active Provider: <span id="broker-modal-active"
+              class="font-mono text-white">MOCK</span></div>
         </div>
-        <button type="button" onclick="closeBrokerModal()" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
+        <button type="button" onclick="closeBrokerModal()"
+          class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -1177,8 +1571,12 @@
       <div class="space-y-2">
         <div class="text-xs font-semibold text-white">Market Data Provider</div>
         <div class="flex gap-2">
-          <button id="btn-feed-mock" type="button" onclick="switchBrokerFeed('mock')" class="flex-1 py-2 rounded-lg text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/40">24/7 Local Simulator</button>
-          <button id="btn-feed-upstox" type="button" onclick="switchBrokerFeed('upstox')" class="flex-1 py-2 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-400 border border-white/[0.08]">Upstox Live NSE</button>
+          <button id="btn-feed-mock" type="button" onclick="switchBrokerFeed('mock')"
+            class="flex-1 py-2 rounded-lg text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/40">24/7
+            Local Simulator</button>
+          <button id="btn-feed-upstox" type="button" onclick="switchBrokerFeed('upstox')"
+            class="flex-1 py-2 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-400 border border-white/[0.08]">Upstox
+            Live NSE</button>
         </div>
       </div>
 
@@ -1190,20 +1588,26 @@
             <div id="broker-modal-account" class="text-xs text-slate-400 mt-0.5">Not connected</div>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btn-upstox-oauth" type="button" onclick="startUpstoxOAuth()" class="ts-btn-primary px-3 py-1.5 text-xs">Login with Upstox</button>
-            <button id="btn-sync-upstox-orders" type="button" onclick="syncUpstoxRealOrders()" class="ts-btn-ghost px-2.5 py-1.5 text-xs">Sync Orders</button>
-            <button id="btn-disconnect-upstox" type="button" onclick="disconnectUpstox()" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1">Disconnect</button>
+            <button id="btn-upstox-oauth" type="button" onclick="startUpstoxOAuth()"
+              class="ts-btn-primary px-3 py-1.5 text-xs">Login with Upstox</button>
+            <button id="btn-sync-upstox-orders" type="button" onclick="syncUpstoxRealOrders()"
+              class="ts-btn-ghost px-2.5 py-1.5 text-xs">Sync Orders</button>
+            <button id="btn-disconnect-upstox" type="button" onclick="disconnectUpstox()"
+              class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1">Disconnect</button>
           </div>
         </div>
 
         <div class="flex gap-2">
-          <input id="upstox-token-input" type="password" placeholder="Or paste daily Upstox v2 Access Token manually..." class="ts-input flex-1 px-2.5 py-1.5 text-xs font-mono" />
-          <button id="btn-save-upstox-token" type="button" onclick="saveUpstoxManualToken()" class="ts-btn-ghost px-3 py-1.5 text-xs">Save Token</button>
+          <input id="upstox-token-input" type="password" placeholder="Or paste daily Upstox v2 Access Token manually..."
+            class="ts-input flex-1 px-2.5 py-1.5 text-xs font-mono" />
+          <button id="btn-save-upstox-token" type="button" onclick="saveUpstoxManualToken()"
+            class="ts-btn-ghost px-3 py-1.5 text-xs">Save Token</button>
         </div>
 
         <label class="flex items-center justify-between pt-2 border-t border-white/[0.05] text-xs cursor-pointer">
           <span class="flex items-center gap-2 text-slate-300">
-            <input id="chk-auto-sync-orders" type="checkbox" onchange="toggleAutoOrderSync()" class="rounded border-white/20 bg-[#0b0e14]" />
+            <input id="chk-auto-sync-orders" type="checkbox" onchange="toggleAutoOrderSync()"
+              class="rounded border-white/20 bg-[#0b0e14]" />
             <span>Hands-Free Auto Sync Real Upstox Orders into Risk Guardian</span>
           </span>
           <span id="auto-sync-badge" class="text-[10px] font-mono text-slate-400">Off</span>
@@ -1221,7 +1625,8 @@
       </div>
 
       <!-- Personal Notifications -->
-      <div class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+      <div
+        class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-1.5 text-xs">
           <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
             <input id="chk-macos-notify" type="checkbox" onchange="updateNotificationPrefs()" />
@@ -1232,7 +1637,8 @@
             <span id="lbl-telegram-notify">Telegram Bot Alerts</span>
           </label>
         </div>
-        <button id="btn-test-notify" type="button" onclick="sendTestNotification()" class="ts-btn-ghost px-3 py-1.5 text-xs">Send Test Alert</button>
+        <button id="btn-test-notify" type="button" onclick="sendTestNotification()"
+          class="ts-btn-ghost px-3 py-1.5 text-xs">Send Test Alert</button>
       </div>
 
       <!-- Local SQLite Backup & Restore -->
@@ -1240,17 +1646,21 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-semibold text-white">Local SQLite Backup &amp; Security</div>
-            <div id="system-db-stats" class="text-[11px] font-mono text-slate-400 mt-0.5">Loading database stats...</div>
+            <div id="system-db-stats" class="text-[11px] font-mono text-slate-400 mt-0.5">Loading database stats...
+            </div>
           </div>
-          <span id="system-pin-badge" class="px-2 py-0.5 rounded font-mono text-[10px] bg-white/[0.06] text-slate-400">Local Mode</span>
+          <span id="system-pin-badge"
+            class="px-2 py-0.5 rounded font-mono text-[10px] bg-white/[0.06] text-slate-400">Local Mode</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="/api/v1/system/backup" class="ts-btn-ghost px-3 py-1.5 text-xs">Download JSON Backup</a>
           <a href="/api/v1/system/backup/sqlite" class="ts-btn-ghost px-3 py-1.5 text-xs">Download .db Snapshot</a>
-          <button type="button" onclick="triggerRollingBackup()" class="ts-btn-ghost px-3 py-1.5 text-xs">Save Rolling Snapshot</button>
+          <button type="button" onclick="triggerRollingBackup()" class="ts-btn-ghost px-3 py-1.5 text-xs">Save Rolling
+            Snapshot</button>
           <label class="ts-btn-ghost px-3 py-1.5 text-xs cursor-pointer text-blue-300 border-blue-500/30">
             Restore JSON
-            <input id="restore-backup-input" type="file" accept=".json" onchange="restoreSystemBackup(this)" class="hidden" />
+            <input id="restore-backup-input" type="file" accept=".json" onchange="restoreSystemBackup(this)"
+              class="hidden" />
           </label>
         </div>
       </div>
@@ -1260,11 +1670,14 @@
   </div>
 
   <!-- ==================== ⌘K COMMAND PALETTE ==================== -->
-  <div id="cmd-palette-modal" onclick="if (event.target === this) closeCommandPalette()" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/65 backdrop-blur-xs">
+  <div id="cmd-palette-modal" onclick="if (event.target === this) closeCommandPalette()"
+    class="hidden fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/65 backdrop-blur-xs">
     <div class="w-full max-w-lg ts-panel overflow-hidden shadow-2xl">
       <div class="px-3.5 py-2.5 border-b border-white/[0.07] flex items-center gap-2">
         <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
-        <input id="cmd-palette-input" type="text" oninput="renderCommandItems(this.value)" placeholder="Jump to workspace, broker settings, coach debrief, or backup..." class="flex-1 bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none" />
+        <input id="cmd-palette-input" type="text" oninput="renderCommandItems(this.value)"
+          placeholder="Jump to workspace, broker settings, coach debrief, or backup..."
+          class="flex-1 bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none" />
         <kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/[0.06] text-slate-400">ESC</kbd>
       </div>
       <div id="cmd-palette-list" class="p-2 max-h-80 overflow-y-auto space-y-0.5"></div>
@@ -1272,7 +1685,8 @@
   </div>
 
   <!-- ==================== CUSTOM CONFIRM / PROMPT MODAL ==================== -->
-  <div id="ts-dialog-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+  <div id="ts-dialog-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
     <form onsubmit="submitCustomDialog(event)" class="w-full max-w-sm ts-panel p-5 space-y-3.5 shadow-2xl">
       <div id="ts-dialog-title" class="text-sm font-semibold text-white">Confirm Action</div>
       <p id="ts-dialog-message" class="text-xs text-slate-400 leading-relaxed"></p>
@@ -1287,23 +1701,29 @@
   </div>
 
   <!-- ==================== OPTIONAL SINGLE-USER WORKSTATION PIN LOCK ==================== -->
-  <div id="pin-lock-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#090b10]/95 backdrop-blur-md">
-    <form id="pin-unlock-form" onsubmit="submitWorkstationPin(event)" class="w-full max-w-xs ts-panel p-6 space-y-4 text-center shadow-2xl">
-      <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center mx-auto">
+  <div id="pin-lock-overlay"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#090b10]/95 backdrop-blur-md">
+    <form id="pin-unlock-form" onsubmit="submitWorkstationPin(event)"
+      class="w-full max-w-xs ts-panel p-6 space-y-4 text-center shadow-2xl">
+      <div
+        class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center mx-auto">
         <i data-lucide="lock" class="w-5 h-5 text-blue-400"></i>
       </div>
       <div>
         <div class="text-sm font-semibold text-white">TradeSense AI Locked</div>
         <div class="text-[11px] text-slate-400 mt-0.5">Enter your personal WORKSTATION_PIN to continue</div>
       </div>
-      <input id="workstation-pin-input" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="••••" required class="ts-input w-full px-3 py-2.5 text-center text-base font-mono tracking-[0.4em]" />
+      <input id="workstation-pin-input" type="password" inputmode="numeric" autocomplete="one-time-code"
+        placeholder="••••" required
+        class="ts-input w-full px-3 py-2.5 text-center text-base font-mono tracking-[0.4em]" />
       <div id="pin-error-msg" class="text-xs text-rose-400 min-h-[16px]"></div>
       <button type="submit" class="w-full py-2 text-xs ts-btn-primary">Unlock Workstation</button>
     </form>
   </div>
 
   <!-- ==================== GLOBAL TOAST NOTIFICATION STACK ==================== -->
-  <div id="toast-container" class="fixed bottom-16 md:bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-16 md:bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+  </div>
 
   <!-- Modular Frontend Scripts (Dependency Order) -->
   <script src="/static/js/core.js"></script>
@@ -1314,4 +1734,5 @@
   <script src="/static/js/copilot_research.js"></script>
   <script src="/static/js/broker.js"></script>
 </body>
+
 </html>

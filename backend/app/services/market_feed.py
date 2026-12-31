@@ -194,35 +194,86 @@ class MockBrokerAdapter(BrokerAdapter):
 
 class UpstoxBrokerAdapter(BrokerAdapter):
     """
-    Live NSE/BSE Market Data & Option Chain Adapter powered by Upstox API v2 (₹0/month).
-    Streams live index quotes & real Option Chain OI/PCR/IV, gracefully falling back to
-    the simulator whenever Upstox is unauthenticated, rate-limited, or markets are closed.
+    Live NSE/BSE Market Data & Option Chain Adapter powered by Upstox API v2/v3 (₹0/month).
+    Prefers Upstox WebSocket Market Data Feed v3 for sub-second ticks when connected,
+    gracefully falling back to REST quote polling and then to the local simulator
+    whenever unauthenticated, rate-limited, or NSE markets are closed.
     """
 
     def __init__(self):
         self.running = False
         self.fallback_mock = MockBrokerAdapter()
         self.using_fallback: bool = False
+        self.feed_transport: str = "mock_fallback"
         self.last_error: Optional[str] = None
+        self._ws_cooldown_until: float = 0.0
 
     async def connect(self):
         self.running = True
         await self.fallback_mock.connect()
-        logger.info("Upstox API v2 Live Broker Adapter connected.")
+        logger.info("Upstox API v2/v3 Live Broker Adapter connected.")
 
     async def disconnect(self):
         self.running = False
         await self.fallback_mock.disconnect()
-        logger.info("Upstox API v2 Live Broker Adapter stopped.")
+        logger.info("Upstox API v2/v3 Live Broker Adapter stopped.")
+
+    async def _stream_upstox_ws(self) -> AsyncGenerator[TickData, None]:
+        """Connects to authorized Upstox v3 WebSocket and yields live TickData frames."""
+        import websockets
+
+        ws_url = await upstox_client.fetch_market_data_ws_url()
+        inst_map = upstox_client.get_active_instrument_map()
+        sub_frame = upstox_client.build_ws_subscribe_payload(list(inst_map.values()), mode="ltpc")
+
+        async with websockets.connect(ws_url, open_timeout=5.0, ping_interval=20, ping_timeout=10) as ws:
+            await ws.send(sub_frame)
+            self.feed_transport = "websocket"
+            self.using_fallback = False
+            self.last_error = None
+            logger.info(f"Upstox Market Data WebSocket v3 connected ({len(inst_map)} symbols).")
+
+            while self.running and upstox_client.is_authenticated:
+                raw_msg = await asyncio.wait_for(ws.recv(), timeout=6.0)
+                if isinstance(raw_msg, bytes):
+                    try:
+                        decoded = raw_msg.decode("utf-8")
+                    except UnicodeDecodeError:
+                        # Binary protobuf feed without local pb2 bindings: hand off cleanly to REST poll
+                        raise RuntimeError("Upstox WS returned binary protobuf frame; switching to REST poll.")
+                else:
+                    decoded = raw_msg
+
+                try:
+                    payload = json.loads(decoded)
+                except json.JSONDecodeError:
+                    continue
+
+                ticks = upstox_client.parse_ws_feed_json(payload, instrument_map=inst_map)
+                for tick in ticks:
+                    yield tick
 
     async def stream_ticks(self) -> AsyncGenerator[TickData, None]:
         mock_gen = self.fallback_mock.stream_ticks()
         while self.running:
             if upstox_client.is_authenticated:
+                # 1. Try Upstox Market Data WebSocket v3 first (when not on cooldown)
+                if time.time() >= self._ws_cooldown_until:
+                    try:
+                        async for tick in self._stream_upstox_ws():
+                            yield tick
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as ws_exc:
+                        self._ws_cooldown_until = time.time() + 60.0
+                        logger.info(f"Upstox WS v3 unavailable ({ws_exc}); falling back to REST live polling.")
+
+                # 2. Live Upstox REST Quotes Polling fallback (1s cadence)
                 try:
                     ticks = await upstox_client.fetch_live_quotes()
                     if ticks:
                         self.using_fallback = False
+                        self.feed_transport = "rest_poll"
                         self.last_error = None
                         for tick in ticks:
                             yield tick
@@ -230,13 +281,15 @@ class UpstoxBrokerAdapter(BrokerAdapter):
                         continue
                 except Exception as exc:
                     self.using_fallback = True
+                    self.feed_transport = "mock_fallback"
                     self.last_error = str(exc)
                     logger.warning(f"Upstox live quote poll fallback ({exc}); serving simulated tick.")
             else:
                 self.using_fallback = True
+                self.feed_transport = "mock_fallback"
                 self.last_error = "Upstox access token not connected."
 
-            # Graceful fallback so UI and Paper Trading keep ticking smoothly after-hours
+            # 3. Graceful after-hours simulator fallback
             try:
                 tick = await mock_gen.__anext__()
                 yield tick
@@ -443,8 +496,15 @@ class MarketFeedManager:
     async def get_status(self) -> MarketFeedStatus:
         cache_latency = await redis_client.get_latency_ms()
         is_fallback = isinstance(self.adapter, UpstoxBrokerAdapter) and self.adapter.using_fallback
+        if isinstance(self.adapter, UpstoxBrokerAdapter):
+            transport = self.adapter.feed_transport
+        elif isinstance(self.adapter, MockBrokerAdapter):
+            transport = "simulator"
+        else:
+            transport = self.active_provider
         return MarketFeedStatus(
             broker_provider=self.active_provider,
+            feed_transport=transport,
             is_connected=self.is_running,
             data_delayed=self.data_delayed or is_fallback,
             cache_latency_ms=cache_latency,

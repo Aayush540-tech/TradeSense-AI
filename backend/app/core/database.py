@@ -209,6 +209,26 @@ class LocalDatabase:
                         base_price REAL NOT NULL,
                         added_at TEXT NOT NULL
                     );
+
+                    CREATE TABLE IF NOT EXISTS price_alerts (
+                        alert_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        alert_kind TEXT NOT NULL,
+                        metric TEXT NOT NULL,
+                        operator TEXT NOT NULL,
+                        threshold REAL NOT NULL,
+                        note TEXT,
+                        status TEXT NOT NULL,
+                        repeating INTEGER NOT NULL,
+                        cooldown_seconds INTEGER NOT NULL,
+                        trigger_count INTEGER NOT NULL,
+                        last_value REAL,
+                        last_triggered_at TEXT,
+                        created_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_price_alerts_user_status
+                        ON price_alerts (user_id, status);
                     """
                 )
             self._initialized = True
@@ -830,6 +850,84 @@ class LocalDatabase:
                 )
                 return cur.rowcount > 0
 
+    # ---------------- Personal Price / Indicator / OI Alerts (Phase P9) ----------------
+
+    def upsert_price_alert(self, user_id: str, item: Dict[str, Any]):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO price_alerts (
+                        alert_id, user_id, symbol, alert_kind, metric, operator,
+                        threshold, note, status, repeating, cooldown_seconds,
+                        trigger_count, last_value, last_triggered_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(alert_id) DO UPDATE SET
+                        symbol = excluded.symbol,
+                        alert_kind = excluded.alert_kind,
+                        metric = excluded.metric,
+                        operator = excluded.operator,
+                        threshold = excluded.threshold,
+                        note = excluded.note,
+                        status = excluded.status,
+                        repeating = excluded.repeating,
+                        cooldown_seconds = excluded.cooldown_seconds,
+                        trigger_count = excluded.trigger_count,
+                        last_value = excluded.last_value,
+                        last_triggered_at = excluded.last_triggered_at
+                    """,
+                    (
+                        item["alert_id"],
+                        user_id,
+                        item["symbol"],
+                        item["alert_kind"],
+                        item["metric"],
+                        item["operator"],
+                        float(item["threshold"]),
+                        item.get("note"),
+                        item.get("status", "ACTIVE"),
+                        1 if item.get("repeating") else 0,
+                        int(item.get("cooldown_seconds", 300)),
+                        int(item.get("trigger_count", 0)),
+                        item.get("last_value"),
+                        item.get("last_triggered_at"),
+                        item.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                    ),
+                )
+
+    def load_price_alerts(self, user_id: str) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT alert_id, symbol, alert_kind, metric, operator, threshold,
+                           note, status, repeating, cooldown_seconds, trigger_count,
+                           last_value, last_triggered_at, created_at
+                    FROM price_alerts
+                    WHERE user_id = ?
+                    ORDER BY created_at DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                result = []
+                for r in rows:
+                    d = dict(r)
+                    d["repeating"] = bool(d["repeating"])
+                    result.append(d)
+                return result
+
+    def delete_price_alert(self, user_id: str, alert_id: str) -> bool:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "DELETE FROM price_alerts WHERE user_id = ? AND alert_id = ?",
+                    (user_id, alert_id),
+                )
+                return cur.rowcount > 0
+
     # ---------------- Backup, Restore & Rolling Snapshots (Phase P8) ----------------
 
     BACKUP_TABLES = (
@@ -843,6 +941,7 @@ class LocalDatabase:
         "paper_strategies",
         "saved_strategies",
         "custom_watchlist",
+        "price_alerts",
     )
 
     def get_table_counts(self) -> Dict[str, int]:

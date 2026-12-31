@@ -13,6 +13,7 @@ from app.schemas.risk import TradeOrder
 logger = logging.getLogger(__name__)
 
 UPSTOX_BASE_URL = "https://api.upstox.com/v2"
+UPSTOX_V3_BASE_URL = "https://api.upstox.com/v3"
 
 # Standard Upstox v2 instrument keys for major Indian indices
 UPSTOX_INDEX_KEYS: Dict[str, str] = {
@@ -229,6 +230,110 @@ class UpstoxClient:
             data = resp.json().get("data", {})
 
         return self.parse_quotes_payload(data, instrument_map=inst_map)
+
+    async def fetch_market_data_ws_url(self) -> str:
+        """
+        Requests an authorized Upstox Market Data Feed v3 WebSocket URL (falls back to v2 endpoint).
+        Returns the signed wss:// URL for sub-second streaming ticks.
+        """
+        urls = [
+            f"{UPSTOX_V3_BASE_URL}/feed/market-data-feed/authorize",
+            f"{UPSTOX_BASE_URL}/feed/market-data-feed/authorize",
+        ]
+        last_err = "Unknown authorization error"
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            for url in urls:
+                resp = await client.get(url, headers=self._auth_headers())
+                if resp.status_code == 200:
+                    data = resp.json().get("data") or {}
+                    ws_uri = data.get("authorized_redirect_uri") or data.get("authorizedRedirectUri")
+                    if ws_uri:
+                        return str(ws_uri)
+                last_err = f"HTTP {resp.status_code}: {resp.text[:160]}"
+        raise RuntimeError(f"Upstox WS authorize failed: {last_err}")
+
+    @staticmethod
+    def build_ws_subscribe_payload(instrument_keys: List[str], mode: str = "ltpc") -> bytes:
+        """Builds the Upstox Market Data WebSocket v3 binary-encoded JSON subscription packet."""
+        import json as _json
+        import uuid as _uuid
+
+        frame = {
+            "guid": f"tradesense-{_uuid.uuid4().hex[:10]}",
+            "method": "sub",
+            "data": {
+                "mode": mode,
+                "instrumentKeys": list(instrument_keys),
+            },
+        }
+        return _json.dumps(frame).encode("utf-8")
+
+    @staticmethod
+    def parse_ws_feed_json(
+        payload: Dict[str, Any],
+        instrument_map: Optional[Dict[str, str]] = None,
+    ) -> List[TickData]:
+        """
+        Parses Upstox WebSocket Market Data v3 JSON feed frames (ltpc, indexFF, or marketFF)
+        into normalized TickData records.
+        """
+        feeds = payload.get("feeds") if isinstance(payload, dict) else None
+        if not isinstance(feeds, dict):
+            return []
+
+        active_map = instrument_map or UPSTOX_INDEX_KEYS
+        key_to_symbol: Dict[str, str] = {}
+        for sym, key in active_map.items():
+            key_to_symbol[key] = sym
+            key_to_symbol[key.replace("|", ":")] = sym
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        ticks: List[TickData] = []
+
+        for raw_key, entry in feeds.items():
+            if not isinstance(entry, dict):
+                continue
+            symbol = key_to_symbol.get(raw_key) or key_to_symbol.get(raw_key.replace(":", "|"))
+            if not symbol:
+                continue
+
+            # Support both ltpc mode and fullFeed (indexFF / marketFF) structures
+            ff = entry.get("fullFeed") or entry.get("ff") or {}
+            sub_ff = ff.get("indexFF") or ff.get("marketFF") or {}
+            ltpc = entry.get("ltpc") or sub_ff.get("ltpc") or {}
+
+            ltp = float(ltpc.get("ltp") or 0.0)
+            if ltp <= 0:
+                continue
+            prev_close = float(ltpc.get("cp") or ltp)
+
+            ohlc_list = (sub_ff.get("marketOHLC") or {}).get("ohlc") or []
+            day_ohlc = next((o for o in ohlc_list if str(o.get("interval")) in ("1d", "I1", "1D")), None)
+            if not day_ohlc and ohlc_list:
+                day_ohlc = ohlc_list[0]
+            open_p = float((day_ohlc or {}).get("open") or ltp)
+            high_p = float((day_ohlc or {}).get("high") or max(ltp, open_p))
+            low_p = float((day_ohlc or {}).get("low") or min(ltp, open_p))
+            vol = int((day_ohlc or {}).get("vol") or (day_ohlc or {}).get("volume") or sub_ff.get("vtt") or 0)
+
+            net_change = round(ltp - prev_close, 2)
+            change_pct = round((net_change / max(prev_close, 0.01)) * 100.0, 2)
+
+            ticks.append(
+                TickData(
+                    symbol=symbol,
+                    ltp=round(ltp, 2),
+                    change=net_change,
+                    change_percent=change_pct,
+                    high=round(high_p, 2),
+                    low=round(low_p, 2),
+                    open=round(open_p, 2),
+                    close=round(prev_close, 2),
+                    volume=vol,
+                    timestamp=now_iso,
+                )
+            )
+        return ticks
 
     @staticmethod
     def parse_quotes_payload(

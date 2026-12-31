@@ -264,6 +264,7 @@ const COMMAND_ITEMS = [
   { id: 'cmd-copilot', label: 'Gemini Flash AI Risk Copilot', group: 'Workspaces', shortcut: '5', run: () => switchTab('copilot') },
   { id: 'cmd-research', label: 'Vernacular PDF & Interview Research Desk', group: 'Workspaces', shortcut: '6', run: () => switchTab('research') },
   { id: 'cmd-broker', label: 'Open Upstox Broker, Watchlist & Backup Settings', group: 'System', shortcut: 'B', run: () => openBrokerModal() },
+  { id: 'cmd-alerts', label: 'Open Price, Indicator & OI Alerts Drawer', group: 'Actions', shortcut: 'A', run: () => openAlertsDrawer() },
   { id: 'cmd-debrief', label: 'Generate End-of-Day AI Trading Coach Debrief', group: 'Actions', shortcut: '', run: () => { switchTab('guardian'); switchRiskSubTab('coach'); generateCoachDebrief(); } },
   { id: 'cmd-log-trade', label: 'Log Manual Trade to SQLite Journal', group: 'Actions', shortcut: '', run: () => { switchTab('guardian'); openLogTradeDrawer(); } },
   { id: 'cmd-backup', label: 'Download Local SQLite JSON Backup', group: 'System', shortcut: '', run: () => { window.location.href = '/api/v1/system/backup'; } },
@@ -346,6 +347,7 @@ document.addEventListener('keydown', (e) => {
     cancelCustomDialog();
     if (typeof closeBrokerModal === 'function') closeBrokerModal();
     if (typeof closeLogTradeDrawer === 'function') closeLogTradeDrawer();
+    if (typeof closeAlertsDrawer === 'function') closeAlertsDrawer();
     return;
   }
   // Ignore single-key shortcuts when typing inside inputs/textareas/selects
@@ -358,6 +360,8 @@ document.addEventListener('keydown', (e) => {
     if (WORKSPACE_TABS[idx]) switchTab(WORKSPACE_TABS[idx]);
   } else if (e.key === '[') {
     toggleSidebarCollapse();
+  } else if (e.key.toLowerCase() === 'a') {
+    if (typeof openAlertsDrawer === 'function') openAlertsDrawer();
   } else if (e.key.toLowerCase() === 'r') {
     if (window.TS.activeTab === 'paper' && typeof refreshPaperPortfolio === 'function') {
       refreshPaperPortfolio();
@@ -397,6 +401,8 @@ function connectWebSocket() {
         handleLiveOptionChain(payload.data);
       } else if (payload.type === 'RISK_ALERT' && typeof showRiskAlert === 'function') {
         showRiskAlert(payload.data);
+      } else if (payload.type === 'PRICE_ALERT' && typeof handleIncomingPriceAlert === 'function') {
+        handleIncomingPriceAlert(payload.data);
       } else if (payload.type === 'PAPER_UPDATE' && typeof renderPaperPortfolio === 'function') {
         renderPaperPortfolio(payload.data);
       }
@@ -471,7 +477,14 @@ async function refreshStreamStatus() {
     const latEl = document.getElementById('stream-latency-badge');
     const dotEl = document.getElementById('stream-broker-dot');
     const prov = (data.broker_provider || 'mock').toUpperCase();
-    if (brokerEl) brokerEl.textContent = prov === 'UPSTOX' ? 'UPSTOX LIVE' : 'SIMULATOR';
+    const transport = (data.feed_transport || '').toLowerCase();
+    if (brokerEl) {
+      if (prov === 'UPSTOX') {
+        brokerEl.textContent = transport === 'websocket' ? 'UPSTOX WS' : 'UPSTOX LIVE';
+      } else {
+        brokerEl.textContent = 'SIMULATOR';
+      }
+    }
     if (dotEl) {
       dotEl.className = prov === 'UPSTOX' && !data.data_delayed
         ? 'w-1.5 h-1.5 rounded-full bg-emerald-400'
@@ -665,6 +678,8 @@ function bootWorkstation() {
   if (typeof refreshScorecard === 'function') refreshScorecard();
   if (typeof refreshSavedStrategies === 'function') refreshSavedStrategies();
   if (typeof refreshAnalyticsOverview === 'function') refreshAnalyticsOverview();
+  if (typeof refreshAlertsList === 'function') refreshAlertsList();
+  if (typeof refreshMarketRegime === 'function') refreshMarketRegime();
   switchTab(window.TS.activeTab || 'paper');
 
   if (!window.TS.intervalsStarted) {
@@ -674,6 +689,7 @@ function bootWorkstation() {
     }, 10000);
     setInterval(() => {
       if (window.TS.isAuthenticated && typeof refreshScorecard === 'function') refreshScorecard();
+      if (window.TS.isAuthenticated && typeof refreshMarketRegime === 'function') refreshMarketRegime();
     }, 15000);
   }
 }

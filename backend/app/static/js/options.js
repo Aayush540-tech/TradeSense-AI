@@ -8,6 +8,7 @@ async function refreshOptionChainAndPayoff() {
 
 async function refreshOptionChain() {
   const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+  if (typeof refreshMarketRegime === 'function') refreshMarketRegime(underlying);
   try {
     const res = await fetch(`/api/v1/options/chain?underlying=${encodeURIComponent(underlying)}&strikes_each_side=10`);
     if (!res.ok) return;

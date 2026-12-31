@@ -32,9 +32,12 @@ async function refreshBrokerModal() {
     const data = await res.json();
 
     const activeProv = (data.active_provider || 'mock').toUpperCase();
+    const transport = (data.feed_transport || 'simulator').toUpperCase();
     const activeEl = document.getElementById('broker-modal-active');
     if (activeEl) {
-      activeEl.textContent = data.using_fallback_mock ? `${activeProv} (Fallback Sim)` : activeProv;
+      activeEl.textContent = data.using_fallback_mock
+        ? `${activeProv} (Fallback Sim)`
+        : `${activeProv} · ${transport}`;
     }
 
     const btnMock = document.getElementById('btn-feed-mock');
@@ -196,7 +199,7 @@ function syncSymbolDropdowns(watchlistItems) {
   const extraSyms = (watchlistItems || []).map((w) => w.symbol);
   const allSyms = [...CORE_INDEX_SYMBOLS, ...extraSyms.filter((s) => !CORE_INDEX_SYMBOLS.includes(s))];
 
-  ['paper-order-symbol', 'paper-strat-symbol', 'chart-symbol-select', 'backtest-upstox-symbol'].forEach((id) => {
+  ['paper-order-symbol', 'paper-strat-symbol', 'chart-symbol-select', 'backtest-upstox-symbol', 'alert-symbol-select'].forEach((id) => {
     const sel = document.getElementById(id);
     if (!sel) return;
     const prev = sel.value || 'NIFTY 50';

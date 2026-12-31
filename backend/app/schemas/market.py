@@ -29,6 +29,7 @@ class OptionChainSummary(BaseModel):
 
 class MarketFeedStatus(BaseModel):
     broker_provider: str
+    feed_transport: str = "simulator"
     is_connected: bool
     data_delayed: bool
     cache_latency_ms: float
@@ -37,7 +38,7 @@ class MarketFeedStatus(BaseModel):
 
 
 class StreamMessage(BaseModel):
-    type: Literal["TICK", "OPTION_CHAIN", "RISK_ALERT", "HEARTBEAT", "PAPER_UPDATE"]
+    type: Literal["TICK", "OPTION_CHAIN", "RISK_ALERT", "HEARTBEAT", "PAPER_UPDATE", "PRICE_ALERT"]
     data: Any
     timestamp: str
     latency_ms: float

@@ -2,8 +2,10 @@ import asyncio
 import logging
 from typing import Dict, List, Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from app.services.alerts_service import compute_market_regime
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
+from app.schemas.alerts import MarketRegimeResponse
 from app.schemas.market import TickData, OptionChainSummary, MarketFeedStatus
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,17 @@ async def get_live_candle_series(
         limit=limit,
         user_id=user_id,
     )
+
+
+@router.get("/regime", response_model=MarketRegimeResponse)
+async def get_market_volatility_regime(
+    symbol: str = Query("NIFTY 50", description="Target NSE index or watchlist symbol"),
+):
+    """
+    Classifies live intraday market regime (TRENDING_BULL, TRENDING_BEAR, RANGEBOUND_LOW_IV,
+    or HIGH_VOL_CHOP) from live ATR(14), EMA/VWAP/SuperTrend alignment, and Option Chain IV/PCR.
+    """
+    return await compute_market_regime(symbol=symbol)
 
 
 @router.websocket("/ws")

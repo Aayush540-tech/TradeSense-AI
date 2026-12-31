@@ -15,6 +15,7 @@ JS_MODULES = [
     "risk.js",
     "copilot_research.js",
     "broker.js",
+    "alerts.js",
 ]
 
 
@@ -106,6 +107,14 @@ async def test_root_serves_html_dashboard():
         assert "log-trade-drawer" in content
         assert "mobile-bottom-nav" in content
         assert "chart-ohlc-readout" in content
+
+        # Phase P9 Alerts Drawer & Volatility Regime UI checks
+        assert "btn-open-alerts-drawer" in content
+        assert "alerts-drawer" in content
+        assert "price-alert-form" in content
+        assert "regime-strip-paper" in content
+        assert "regime-pill-paper" in content
+        assert "regime-pill-options" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

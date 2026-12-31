@@ -87,6 +87,7 @@ function toggleChartOverlay(name) {
 async function loadLiveCandleChart() {
   const sym = (document.getElementById('chart-symbol-select') && document.getElementById('chart-symbol-select').value) || 'NIFTY 50';
   const tf = parseInt((document.getElementById('chart-tf-select') && document.getElementById('chart-tf-select').value) || '60', 10);
+  if (typeof refreshMarketRegime === 'function') refreshMarketRegime(sym);
   try {
     const res = await fetch(`/api/v1/stream/candles?symbol=${encodeURIComponent(sym)}&timeframe_seconds=${tf}&limit=120`);
     if (!res.ok) return;

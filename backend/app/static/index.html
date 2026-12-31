@@ -264,6 +264,13 @@
         <kbd class="px-1 py-0.2 rounded bg-white/[0.07] font-mono text-[10px] text-slate-400">⌘K</kbd>
       </button>
 
+      <button id="btn-open-alerts-drawer" type="button" onclick="openAlertsDrawer()" title="Price, Indicator &amp; OI Alerts (A)"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] text-slate-300 transition">
+        <i data-lucide="bell" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span class="hidden sm:inline">Alerts</span>
+        <span id="alerts-active-badge" class="px-1.5 py-0.2 rounded-full font-mono text-[10px] text-slate-500 bg-white/[0.05]">0</span>
+      </button>
+
       <div
         class="hidden xl:flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.06] text-[11px] font-mono text-slate-400">
         <span id="ws-indicator" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
@@ -435,6 +442,15 @@
               </button>
             </div>
           </div>
+        </div>
+
+        <!-- Live Volatility & Regime Strip (Phase P9) -->
+        <div id="regime-strip-paper" class="ts-panel px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="regime-pill-paper" class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">ANALYZING REGIME</span>
+            <span id="regime-metrics-paper" class="text-[11px] font-mono text-slate-400">Loading ATR, IV Rank, VWAP &amp; SuperTrend...</span>
+          </div>
+          <div id="regime-playbook-paper" class="text-[11px] text-slate-300 truncate max-w-xl"></div>
         </div>
 
         <!-- 70 / 30 Chart + Order Ticket Split -->
@@ -720,6 +736,8 @@
             </select>
             <span id="opt-source-badge"
               class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-300">SIMULATED</span>
+            <span id="regime-pill-options"
+              class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">Regime</span>
             <div class="text-xs font-mono text-slate-400">
               Spot <span id="opt-spot" class="text-white font-semibold">—</span> · Exp <span id="opt-expiry"
                 class="text-slate-200">—</span>
@@ -1491,6 +1509,96 @@
   </nav>
   </div><!-- /#app-shell -->
 
+  <!-- ==================== SLIDE-OVER DRAWER: PRICE / INDICATOR / OI ALERTS (Phase P9) ==================== -->
+  <div id="alerts-drawer" class="hidden fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-[#10131a] border-l border-white/[0.08] h-full p-5 flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div>
+          <div class="text-sm font-semibold text-white">Personal Market Alerts</div>
+          <div class="text-[11px] text-slate-400">Live Price, RSI, VWAP, SuperTrend, PCR &amp; IV triggers</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="toggleAlertSound()" class="ts-btn-ghost px-2 py-1 text-[10px] font-mono">
+            <span id="btn-alerts-sound-label">Chime: On</span>
+          </button>
+          <button type="button" onclick="closeAlertsDrawer()" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Create Alert Form -->
+      <form id="price-alert-form" onsubmit="createPriceAlert(event)" class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.07] space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Symbol</label>
+            <select id="alert-symbol-select" onchange="onAlertKindChange()" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono">
+              <option value="NIFTY 50">NIFTY 50</option>
+              <option value="BANKNIFTY">BANKNIFTY</option>
+              <option value="FINNIFTY">FINNIFTY</option>
+              <option value="SENSEX">SENSEX</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Category</label>
+            <select id="alert-kind-select" onchange="onAlertKindChange()" class="ts-input w-full px-2.5 py-1.5 text-xs">
+              <option value="PRICE">Price Level</option>
+              <option value="INDICATOR">Technical Indicator</option>
+              <option value="OPTIONS">Options PCR / IV</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Metric</label>
+          <select id="alert-metric-select" onchange="onAlertKindChange()" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono">
+            <option value="LTP">Last Traded Price (₹)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Condition</label>
+            <select id="alert-operator-select" class="ts-input w-full px-2.5 py-1.5 text-xs">
+              <option value="GTE">Greater or Equal (≥)</option>
+              <option value="LTE">Less or Equal (≤)</option>
+              <option value="CROSS_ABOVE">Crosses Above (↗)</option>
+              <option value="CROSS_BELOW">Crosses Below (↘)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Threshold</label>
+            <input id="alert-threshold-input" type="number" step="any" required placeholder="e.g. 24300" class="ts-input w-full px-2.5 py-1.5 text-xs font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Optional Note</label>
+          <input id="alert-note-input" type="text" placeholder="e.g. Breakout level above PDH" class="ts-input w-full px-2.5 py-1.5 text-xs" />
+        </div>
+
+        <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer">
+          <input id="alert-repeating-checkbox" type="checkbox" class="rounded border-white/20 bg-[#0b0e14]" />
+          <span>Repeat alert (with 5-min cooldown)</span>
+        </label>
+
+        <button id="btn-create-alert" type="submit" class="w-full py-2 text-xs ts-btn-primary">Arm Personal Alert</button>
+      </form>
+
+      <!-- Active & Saved Alerts -->
+      <div class="space-y-2">
+        <div class="text-xs font-semibold text-white">Armed &amp; Triggered Rules</div>
+        <div id="alerts-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Recent Triggered Events -->
+      <div class="space-y-2 pt-2 border-t border-white/[0.06]">
+        <div class="text-xs font-semibold text-white">Session Trigger Log</div>
+        <div id="alerts-recent-events" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== SLIDE-OVER DRAWER: + LOG MANUAL TRADE ==================== -->
   <div id="log-trade-drawer" class="hidden fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-xs">
     <div
@@ -1733,6 +1841,7 @@
   <script src="/static/js/risk.js"></script>
   <script src="/static/js/copilot_research.js"></script>
   <script src="/static/js/broker.js"></script>
+  <script src="/static/js/alerts.js"></script>
 </body>
 
 </html>

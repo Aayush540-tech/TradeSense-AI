@@ -9,10 +9,11 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import local_db
 from app.core.redis_client import redis_client
+from app.services.alerts_service import alert_engine
 from app.services.coach_service import auto_order_sync
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
-from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system
+from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system, alerts
 from app.routers.system import is_request_pin_authorized
 
 logging.basicConfig(
@@ -34,11 +35,13 @@ async def lifespan(app: FastAPI):
     await redis_client.connect()
     await market_feed.start()
     await paper_engine.start()
+    await alert_engine.start()
     await auto_order_sync.start()
     yield
     # Shutdown: Cleanly close background services, feeds and Redis pool
     logger.info("Shutting down TradeSense AI Backend...")
     await auto_order_sync.stop()
+    await alert_engine.stop()
     await paper_engine.stop()
     await market_feed.stop()
     await redis_client.disconnect()
@@ -89,6 +92,7 @@ app.include_router(broker.router)
 app.include_router(options.router)
 app.include_router(analytics.router)
 app.include_router(system.router)
+app.include_router(alerts.router)
 
 # Mount Static UI Directory
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")

@@ -48,8 +48,10 @@ async def get_broker_status():
     """Returns active market feed provider, Upstox OAuth status, auto-sync state, and notification settings."""
     is_fallback = isinstance(market_feed.adapter, UpstoxBrokerAdapter) and market_feed.adapter.using_fallback
     last_error = market_feed.adapter.last_error if isinstance(market_feed.adapter, UpstoxBrokerAdapter) else None
+    transport = market_feed.adapter.feed_transport if isinstance(market_feed.adapter, UpstoxBrokerAdapter) else "simulator"
     return {
         "active_provider": market_feed.active_provider,
+        "feed_transport": transport,
         "using_fallback_mock": is_fallback,
         "last_feed_error": last_error,
         "upstox": upstox_client.get_connection_info(),

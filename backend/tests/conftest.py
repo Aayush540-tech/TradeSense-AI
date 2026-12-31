@@ -3,6 +3,7 @@ import tempfile
 import pytest
 
 from app.core.database import local_db
+from app.services.alerts_service import alert_engine
 from app.services.notification_service import notification_service
 from app.services.paper_trading_service import paper_engine
 from app.services.risk_engine import risk_engine
@@ -21,8 +22,10 @@ def isolated_test_sqlite_db():
         notification_service.update_preferences(macos_enabled=False, telegram_enabled=False)
         risk_engine.clear_memory_cache()
         paper_engine.clear_memory_cache()
+        alert_engine.clear_memory_cache()
         upstox_client.clear_cached_state()
         yield test_db_path
         risk_engine.clear_memory_cache()
         paper_engine.clear_memory_cache()
+        alert_engine.clear_memory_cache()
         upstox_client.clear_cached_state()

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.core.database import local_db
+from app.services.alerts_service import alert_engine
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
 from app.services.risk_engine import risk_engine
@@ -161,6 +162,7 @@ async def restore_from_json_backup(file: UploadFile = File(...)):
     # Reload all in-memory engines cleanly from restored SQLite tables
     risk_engine.clear_memory_cache()
     paper_engine.clear_memory_cache()
+    alert_engine.clear_memory_cache()
     market_feed.refresh_watchlist()
     return {
         "status": "restored",

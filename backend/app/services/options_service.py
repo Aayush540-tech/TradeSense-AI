@@ -1,11 +1,15 @@
+import asyncio
 from datetime import datetime, timezone, timedelta
 import logging
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.config import settings
+from app.core.database import local_db
 from app.schemas.options import (
     FullOptionChainResponse,
+    OISnapshotPoint,
+    OITrendResponse,
     OptionLegQuote,
     OptionsPayoffRequest,
     OptionsPayoffResponse,
@@ -13,6 +17,7 @@ from app.schemas.options import (
     PayoffLegInput,
     PayoffPoint,
     ResolvedPayoffLeg,
+    StrikeBuildupItem,
 )
 from app.services.market_feed import market_feed
 from app.services.upstox_service import upstox_client
@@ -360,6 +365,16 @@ class OptionsAnalyticsService:
                 PayoffLegInput(option_type="PE", action="BUY", strike=atm, lots=lots),
                 PayoffLegInput(option_type="PE", action="SELL", strike=atm - 3 * step, lots=lots),
             ]
+        if preset == "CALENDAR_SPREAD":
+            return "ATM Call Calendar Spread", [
+                PayoffLegInput(option_type="CE", action="SELL", strike=atm, lots=lots, expiry_offset_days=0),
+                PayoffLegInput(option_type="CE", action="BUY", strike=atm, lots=lots, expiry_offset_days=7),
+            ]
+        if preset == "DIAGONAL_SPREAD":
+            return "Bullish Call Diagonal Spread", [
+                PayoffLegInput(option_type="CE", action="SELL", strike=atm + 2 * step, lots=lots, expiry_offset_days=0),
+                PayoffLegInput(option_type="CE", action="BUY", strike=atm, lots=lots, expiry_offset_days=7),
+            ]
         return "Custom Multi-Leg Options Strategy", []
 
     async def compute_payoff(self, req: OptionsPayoffRequest) -> OptionsPayoffResponse:
@@ -384,33 +399,41 @@ class OptionsAnalyticsService:
 
         for leg in raw_legs:
             row = strike_map.get(leg.strike)
-            if row:
+            offset_d = int(leg.expiry_offset_days or 0)
+            leg_dte = dte + offset_d
+
+            if row and offset_d == 0:
                 q = row.call if leg.option_type == "CE" else row.put
                 prem = leg.premium if leg.premium is not None else q.ltp
+                leg_iv = q.iv
                 delta, theta, gamma, vega = q.delta, q.theta, q.gamma, q.vega
             else:
-                bs = black_scholes_greeks(chain.spot_price, leg.strike, dte, spec["base_iv"], leg.option_type)
+                base_iv = (row.call.iv if leg.option_type == "CE" else row.put.iv) if row else spec["base_iv"]
+                leg_iv = round(base_iv + (0.6 if offset_d > 0 else 0.0), 2)
+                bs = black_scholes_greeks(chain.spot_price, leg.strike, leg_dte, leg_iv, leg.option_type)
                 prem = leg.premium if leg.premium is not None else bs["ltp"]
                 delta, theta, gamma, vega = bs["delta"], bs["theta"], bs["gamma"], bs["vega"]
 
             qty = leg.lots * lot_size
             sign = 1.0 if leg.action == "BUY" else -1.0
-            # Net credit (+ when selling, - when buying)
             net_credit_debit += (-sign) * prem * qty
             net_delta += sign * delta * qty
             net_theta += sign * theta * qty
             net_gamma += sign * gamma * qty
             net_vega += sign * vega * qty
 
+            exp_tag = f" (+{offset_d}d)" if offset_d > 0 else ""
             resolved.append(
                 ResolvedPayoffLeg(
-                    symbol=f"{spec['short']} {int(leg.strike)} {leg.option_type}",
+                    symbol=f"{spec['short']} {int(leg.strike)} {leg.option_type}{exp_tag}",
                     option_type=leg.option_type,
                     action=leg.action,
                     strike=leg.strike,
                     lots=leg.lots,
                     quantity=qty,
                     premium=round(prem, 2),
+                    iv=round(float(leg_iv), 2),
+                    expiry_offset_days=offset_d,
                     delta=round(delta * sign, 3),
                     theta=round(theta * sign, 2),
                     gamma=round(gamma * sign, 5),
@@ -418,33 +441,56 @@ class OptionsAnalyticsService:
                 )
             )
 
-        def _expiry_pnl(spot_at_exp: float) -> float:
+        def _leg_value_at(l: ResolvedPayoffLeg, spot_val: float, elapsed_days: float, iv_shift: float) -> float:
+            rem_dte = (dte + l.expiry_offset_days) - elapsed_days
+            if rem_dte <= 0.02:
+                return max(0.0, spot_val - l.strike) if l.option_type == "CE" else max(0.0, l.strike - spot_val)
+            adj_iv = max(4.0, l.iv + iv_shift)
+            return black_scholes_greeks(spot_val, l.strike, rem_dte, adj_iv, l.option_type)["ltp"]
+
+        def _portfolio_pnl_at(spot_val: float, elapsed_days: float, iv_shift: float) -> float:
             total = 0.0
             for l in resolved:
-                intrinsic = max(0.0, spot_at_exp - l.strike) if l.option_type == "CE" else max(0.0, l.strike - spot_at_exp)
+                val = _leg_value_at(l, spot_val, elapsed_days, iv_shift)
                 if l.action == "BUY":
-                    total += (intrinsic - l.premium) * l.quantity
+                    total += (val - l.premium) * l.quantity
                 else:
-                    total += (l.premium - intrinsic) * l.quantity
+                    total += (l.premium - val) * l.quantity
             return round(total, 2)
 
-        # Sample payoff curve ±6% around spot
+        def _expiry_pnl(spot_at_exp: float) -> float:
+            # Evaluate at near-week expiry (far-expiry legs retain remaining Black-Scholes time value!)
+            return _portfolio_pnl_at(spot_at_exp, elapsed_days=dte, iv_shift=0.0)
+
+        # Clamped T+N target day evaluation (0 = T+0 live curve, up to near-week expiry)
+        clamped_days_fwd = min(float(req.days_forward), dte)
+        iv_shift = float(req.iv_shift_pct)
+        spot_shift = float(req.spot_shift_pct)
+        simulated_spot = round(chain.spot_price * (1.0 + spot_shift / 100.0), 2)
+        simulated_mtm_pnl = _portfolio_pnl_at(simulated_spot, elapsed_days=clamped_days_fwd, iv_shift=iv_shift)
+
+        # Sample both Expiry curve AND T+N What-If curve ±6% around spot
         low_spot = round(chain.spot_price * 0.94, 2)
         high_spot = round(chain.spot_price * 1.06, 2)
         points: List[PayoffPoint] = []
+        target_points: List[PayoffPoint] = []
         n_pts = 81
         for i in range(n_pts):
             s = round(low_spot + (high_spot - low_spot) * (i / (n_pts - 1)), 2)
-            points.append(PayoffPoint(spot=s, pnl=_expiry_pnl(s)))
+            exp_p = _expiry_pnl(s)
+            tgt_p = _portfolio_pnl_at(s, elapsed_days=clamped_days_fwd, iv_shift=iv_shift)
+            points.append(PayoffPoint(spot=s, pnl=exp_p, target_pnl=tgt_p))
+            target_points.append(PayoffPoint(spot=s, pnl=tgt_p, target_pnl=tgt_p))
 
         # Detect uncapped tails by evaluating asymptotic slopes at far right & spot=0
         net_ce_qty = sum(l.quantity * (1 if l.action == "BUY" else -1) for l in resolved if l.option_type == "CE")
-        unlimited_profit = net_ce_qty > 0
-        unlimited_loss = net_ce_qty < 0
+        has_far_expiry = any(l.expiry_offset_days > 0 for l in resolved)
+        unlimited_profit = (net_ce_qty > 0) and not has_far_expiry
+        unlimited_loss = (net_ce_qty < 0) and not has_far_expiry
 
-        # Evaluate critical points (all strikes + endpoints + 0)
+        # Evaluate critical points (all strikes + endpoints + grid)
         critical_spots = sorted({0.0, low_spot, high_spot, chain.spot_price} | {l.strike for l in resolved})
-        crit_pnls = [_expiry_pnl(s) for s in critical_spots]
+        crit_pnls = [_expiry_pnl(s) for s in critical_spots] + [pt.pnl for pt in points]
 
         max_profit: Optional[float] = None if unlimited_profit else round(max(crit_pnls), 2)
         max_loss: Optional[float] = None if unlimited_loss else round(min(crit_pnls), 2)
@@ -504,12 +550,184 @@ class OptionsAnalyticsService:
             net_gamma=round(net_gamma, 4),
             net_vega=round(net_vega, 2),
             estimated_margin_inr=est_margin,
+            days_to_expiry=round(dte, 1),
+            days_forward=round(clamped_days_fwd, 2),
+            iv_shift_pct=round(iv_shift, 1),
+            spot_shift_pct=round(spot_shift, 1),
+            simulated_spot=simulated_spot,
+            simulated_mtm_pnl=simulated_mtm_pnl,
             payoff_curve=points,
+            target_date_curve=target_points,
             disclaimer=(
                 f"{settings.SEBI_DISCLAIMER_TEXT} "
-                "Payoff diagrams and Greeks are mathematical expiry estimates for educational paper-testing only."
+                "Payoff diagrams, T+N simulations, and Greeks are mathematical estimates for educational paper-testing only."
             ),
         )
 
+    # ---------------- Intraday OI & PCR Build-Up Tracker (Phase P11) ----------------
+
+    async def record_oi_snapshot(self, underlying: str = "NIFTY 50") -> OISnapshotPoint:
+        """Captures and persists a live Option Chain OI/PCR snapshot into local SQLite."""
+        u = underlying if underlying in INDEX_SPECS else "NIFTY 50"
+        chain = await self.get_full_option_chain(u, num_strikes_each_side=10)
+        atm_row = min(chain.strikes, key=lambda r: abs(r.strike - chain.atm_strike))
+        atm_iv = round((atm_row.call.iv + atm_row.put.iv) / 2.0, 2)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+
+        snap = {
+            "underlying": u,
+            "spot_price": chain.spot_price,
+            "total_ce_oi": chain.total_ce_oi,
+            "total_pe_oi": chain.total_pe_oi,
+            "pcr": chain.pcr,
+            "atm_iv": atm_iv,
+            "max_pain_strike": chain.max_pain_strike,
+            "call_wall": chain.call_resistance_strike,
+            "put_wall": chain.put_support_strike,
+            "captured_at": now_iso,
+        }
+        local_db.insert_oi_snapshot(snap)
+        return OISnapshotPoint(time_label=ist_now.strftime("%H:%M"), **snap)
+
+    async def get_oi_trend(self, underlying: str = "NIFTY 50", limit: int = 36) -> OITrendResponse:
+        """
+        Returns intraday Call OI vs Put OI & PCR time-series from SQLite plus strike-level
+        build-up classification (Long Buildup, Short Buildup, Short Covering, Long Unwinding).
+        """
+        u = underlying if underlying in INDEX_SPECS else "NIFTY 50"
+        chain = await self.get_full_option_chain(u, num_strikes_each_side=8)
+        rows = local_db.load_oi_snapshots(u, limit=limit)
+
+        # Ensure at least one live point is captured
+        if not rows:
+            await self.record_oi_snapshot(u)
+            rows = local_db.load_oi_snapshots(u, limit=limit)
+
+        ist_tz = timezone(timedelta(hours=5, minutes=30))
+        snapshots: List[OISnapshotPoint] = []
+
+        # If fewer than 6 live points exist (e.g. fresh morning boot), anchor a smooth
+        # synthetic intraday history ramp leading cleanly into the live DB snapshots.
+        if len(rows) < 6:
+            latest = rows[-1]
+            now_ist = datetime.now(ist_tz)
+            for step_back in range(5, 0, -1):
+                t_dt = now_ist - timedelta(minutes=step_back * 15)
+                ce_prev = int(latest["total_ce_oi"] * (1.0 - step_back * 0.018))
+                pe_prev = int(latest["total_pe_oi"] * (1.0 - step_back * 0.021))
+                pcr_prev = round(pe_prev / max(ce_prev, 1), 2)
+                snapshots.append(
+                    OISnapshotPoint(
+                        captured_at=t_dt.astimezone(timezone.utc).isoformat(),
+                        time_label=t_dt.strftime("%H:%M"),
+                        spot_price=round(latest["spot_price"] * (1.0 - step_back * 0.0004), 2),
+                        total_ce_oi=ce_prev,
+                        total_pe_oi=pe_prev,
+                        pcr=pcr_prev,
+                        atm_iv=round(latest["atm_iv"] + step_back * 0.08, 2),
+                        max_pain_strike=latest["max_pain_strike"],
+                        call_wall=latest["call_wall"],
+                        put_wall=latest["put_wall"],
+                    )
+                )
+
+        for r in rows:
+            try:
+                dt = datetime.fromisoformat(str(r["captured_at"]).replace("Z", "+00:00")).astimezone(ist_tz)
+                t_lbl = dt.strftime("%H:%M")
+            except Exception:
+                t_lbl = str(r["captured_at"])[11:16]
+            snapshots.append(OISnapshotPoint(time_label=t_lbl, **r))
+
+        first_s = snapshots[0]
+        last_s = snapshots[-1]
+        pcr_delta = round(last_s.pcr - first_s.pcr, 2)
+        ce_delta = last_s.total_ce_oi - first_s.total_ce_oi
+        pe_delta = last_s.total_pe_oi - first_s.total_pe_oi
+
+        if pcr_delta >= 0.04 and pe_delta > ce_delta:
+            dominant = "BULLISH_PUT_WRITING"
+        elif pcr_delta <= -0.04 and ce_delta > pe_delta:
+            dominant = "BEARISH_CALL_WRITING"
+        elif ce_delta < 0 and last_s.spot_price > first_s.spot_price:
+            dominant = "SHORT_COVERING_RALLY"
+        else:
+            dominant = "RANGEBOUND_WRITING"
+
+        # Classify near-ATM strike build-up (Call & Put OI Change vs Moneyness)
+        buildups: List[StrikeBuildupItem] = []
+        near_atm = sorted(chain.strikes, key=lambda s: abs(s.strike - chain.atm_strike))[:6]
+        near_atm.sort(key=lambda s: s.strike)
+        for row in near_atm:
+            for opt_type, leg_q in (("CE", row.call), ("PE", row.put)):
+                is_rising_price = (opt_type == "CE" and chain.spot_price >= row.strike) or (
+                    opt_type == "PE" and chain.spot_price <= row.strike
+                )
+                if leg_q.oi_change >= 0:
+                    b_type = "LONG_BUILDUP" if is_rising_price else "SHORT_BUILDUP"
+                else:
+                    b_type = "SHORT_COVERING" if is_rising_price else "LONG_UNWINDING"
+                buildups.append(
+                    StrikeBuildupItem(
+                        strike=row.strike,
+                        option_type=opt_type,
+                        ltp=leg_q.ltp,
+                        oi=leg_q.oi,
+                        oi_change=leg_q.oi_change,
+                        buildup=b_type,
+                    )
+                )
+
+        return OITrendResponse(
+            underlying=u,
+            current_pcr=last_s.pcr,
+            pcr_delta=pcr_delta,
+            ce_oi_delta=ce_delta,
+            pe_oi_delta=pe_delta,
+            dominant_signal=dominant,
+            snapshots=snapshots,
+            strike_buildups=buildups,
+        )
+
+
+class OISnapshotScheduler:
+    """Periodic 5-minute background OI snapshot logger during runtime."""
+
+    def __init__(self, interval_seconds: int = 300):
+        self.interval_seconds = interval_seconds
+        self._running = False
+        self._task: Optional[asyncio.Task] = None
+
+    async def start(self):
+        if self._running:
+            return
+        self._running = True
+        self._task = asyncio.create_task(self._loop())
+        logger.info("Intraday OI Snapshot Scheduler started.")
+
+    async def stop(self):
+        self._running = False
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+            self._task = None
+
+    async def _loop(self):
+        try:
+            while self._running:
+                await asyncio.sleep(self.interval_seconds)
+                for u in ("NIFTY 50", "BANKNIFTY"):
+                    try:
+                        await options_service.record_oi_snapshot(u)
+                    except Exception as exc:
+                        logger.debug(f"Periodic OI snapshot skipped for {u}: {exc}")
+        except asyncio.CancelledError:
+            pass
+
 
 options_service = OptionsAnalyticsService()
+oi_snapshot_scheduler = OISnapshotScheduler()

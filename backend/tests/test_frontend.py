@@ -127,6 +127,16 @@ async def test_root_serves_html_dashboard():
         assert "btn-ov-cpr" in content
         assert "btn-ov-pivots" in content
 
+        # Phase P11 Dynamic T+N / What-If Options Simulator & Intraday OI Trend UI checks
+        assert "payoff-whatif-bar" in content
+        assert "opt-slider-days" in content
+        assert "opt-slider-iv" in content
+        assert "opt-slider-spot" in content
+        assert "payoff-sim-mtm" in content
+        assert "opt-subtab-oitrend" in content
+        assert "oiTrendChart" in content
+        assert "oi-buildup-body" in content
+
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)
         dups = [k for k, v in Counter(ids).items() if v > 1]

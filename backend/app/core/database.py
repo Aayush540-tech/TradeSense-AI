@@ -239,6 +239,22 @@ class LocalDatabase:
                     );
                     CREATE INDEX IF NOT EXISTS idx_morning_briefs_date
                         ON morning_briefs (trade_date DESC);
+
+                    CREATE TABLE IF NOT EXISTS oi_snapshots (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        underlying TEXT NOT NULL,
+                        spot_price REAL NOT NULL,
+                        total_ce_oi INTEGER NOT NULL,
+                        total_pe_oi INTEGER NOT NULL,
+                        pcr REAL NOT NULL,
+                        atm_iv REAL NOT NULL,
+                        max_pain_strike REAL NOT NULL,
+                        call_wall REAL NOT NULL,
+                        put_wall REAL NOT NULL,
+                        captured_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_oi_snapshots_underlying_ts
+                        ON oi_snapshots (underlying, captured_at);
                     """
                 )
             self._initialized = True
@@ -967,6 +983,50 @@ class LocalDatabase:
                 ).fetchone()
                 return dict(row) if row else None
 
+    # ---------------- Intraday Option Chain OI & PCR Snapshots (Phase P11) ----------------
+
+    def insert_oi_snapshot(self, snap: Dict[str, Any]):
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO oi_snapshots (
+                        underlying, spot_price, total_ce_oi, total_pe_oi, pcr,
+                        atm_iv, max_pain_strike, call_wall, put_wall, captured_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        snap["underlying"],
+                        float(snap["spot_price"]),
+                        int(snap["total_ce_oi"]),
+                        int(snap["total_pe_oi"]),
+                        float(snap["pcr"]),
+                        float(snap["atm_iv"]),
+                        float(snap["max_pain_strike"]),
+                        float(snap["call_wall"]),
+                        float(snap["put_wall"]),
+                        snap.get("captured_at") or datetime.now(timezone.utc).isoformat(),
+                    ),
+                )
+
+    def load_oi_snapshots(self, underlying: str, limit: int = 60) -> List[Dict[str, Any]]:
+        self._ensure_init()
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT underlying, spot_price, total_ce_oi, total_pe_oi, pcr,
+                           atm_iv, max_pain_strike, call_wall, put_wall, captured_at
+                    FROM oi_snapshots
+                    WHERE underlying = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (underlying, limit),
+                ).fetchall()
+                return [dict(r) for r in reversed(rows)]
+
     # ---------------- Backup, Restore & Rolling Snapshots (Phase P8) ----------------
 
     BACKUP_TABLES = (
@@ -982,6 +1042,7 @@ class LocalDatabase:
         "custom_watchlist",
         "price_alerts",
         "morning_briefs",
+        "oi_snapshots",
     )
 
     def get_table_counts(self) -> Dict[str, int]:

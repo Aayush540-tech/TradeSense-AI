@@ -137,3 +137,78 @@ async def test_option_chain_payoff_presets_and_paper_deploy():
         port_res = await ac.get(f"/api/v1/paper/portfolio?user_id={uid}")
         assert port_res.status_code == 200
         assert len(port_res.json()["open_positions"]) == 4
+
+
+@pytest.mark.anyio
+async def test_phase_p11_dynamic_t_plus_n_what_if_and_calendar_spreads():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # 1. Iron Condor at T+0 vs T+1d with IV Crush (-3%): short-vega/positive-theta must gain MTM!
+        t0_res = await ac.post(
+            "/api/v1/options/payoff",
+            json={"underlying": "NIFTY 50", "preset": "IRON_CONDOR", "lots": 1, "days_forward": 0, "iv_shift_pct": 0},
+        )
+        assert t0_res.status_code == 200
+        t0 = t0_res.json()
+        assert len(t0["target_date_curve"]) == 81
+        assert all(p["target_pnl"] is not None for p in t0["payoff_curve"])
+
+        crush_res = await ac.post(
+            "/api/v1/options/payoff",
+            json={"underlying": "NIFTY 50", "preset": "IRON_CONDOR", "lots": 1, "days_forward": 1.0, "iv_shift_pct": -3.0},
+        )
+        assert crush_res.status_code == 200
+        crush = crush_res.json()
+        # Positive Theta + IV Crush must lift simulated MTM P&L above T+0
+        assert crush["simulated_mtm_pnl"] > t0["simulated_mtm_pnl"]
+
+        # 2. Calendar Spread (near-week short + next-week long -> positive Vega & defined tent peak)
+        cal_res = await ac.post(
+            "/api/v1/options/payoff",
+            json={"underlying": "NIFTY 50", "preset": "CALENDAR_SPREAD", "lots": 1, "days_forward": 0.5, "iv_shift_pct": 2.0},
+        )
+        assert cal_res.status_code == 200
+        cal = cal_res.json()
+        assert len(cal["legs"]) == 2
+        assert any(l["expiry_offset_days"] == 7 for l in cal["legs"])
+        assert cal["net_vega"] > 0
+        assert cal["max_profit"] is not None and cal["max_profit"] > 0
+
+        # 3. Diagonal Spread preset
+        diag_res = await ac.post(
+            "/api/v1/options/payoff",
+            json={"underlying": "BANKNIFTY", "preset": "DIAGONAL_SPREAD", "lots": 1},
+        )
+        assert diag_res.status_code == 200
+        assert len(diag_res.json()["legs"]) == 2
+
+
+@pytest.mark.anyio
+async def test_phase_p11_intraday_oi_snapshot_and_trend_tracker():
+    from app.core.database import local_db
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        snap_res = await ac.post("/api/v1/options/oi-snapshot?underlying=NIFTY%2050")
+        assert snap_res.status_code == 200
+        snap = snap_res.json()
+        assert snap["pcr"] > 0
+        assert snap["total_ce_oi"] > 0 and snap["total_pe_oi"] > 0
+
+        trend_res = await ac.get("/api/v1/options/oi-trend?underlying=NIFTY%2050")
+        assert trend_res.status_code == 200
+        trend = trend_res.json()
+        assert trend["underlying"] == "NIFTY 50"
+        assert len(trend["snapshots"]) >= 6
+        assert len(trend["strike_buildups"]) >= 6
+        assert trend["dominant_signal"] in (
+            "BULLISH_PUT_WRITING",
+            "BEARISH_CALL_WRITING",
+            "SHORT_COVERING_RALLY",
+            "RANGEBOUND_WRITING",
+        )
+
+        # Verify oi_snapshots is persisted & included in SQLite JSON backup
+        archive = local_db.export_json_archive()
+        assert "oi_snapshots" in archive["tables"]
+        assert len(archive["tables"]["oi_snapshots"]) >= 1

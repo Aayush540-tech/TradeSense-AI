@@ -12,6 +12,7 @@ from app.core.redis_client import redis_client
 from app.services.alerts_service import alert_engine
 from app.services.coach_service import auto_order_sync
 from app.services.market_feed import market_feed
+from app.services.options_service import oi_snapshot_scheduler
 from app.services.paper_trading_service import paper_engine
 from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system, alerts, scanner
 from app.routers.system import is_request_pin_authorized
@@ -36,11 +37,13 @@ async def lifespan(app: FastAPI):
     await market_feed.start()
     await paper_engine.start()
     await alert_engine.start()
+    await oi_snapshot_scheduler.start()
     await auto_order_sync.start()
     yield
     # Shutdown: Cleanly close background services, feeds and Redis pool
     logger.info("Shutting down TradeSense AI Backend...")
     await auto_order_sync.stop()
+    await oi_snapshot_scheduler.stop()
     await alert_engine.stop()
     await paper_engine.stop()
     await market_feed.stop()

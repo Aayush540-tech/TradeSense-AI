@@ -3,6 +3,8 @@ from fastapi import APIRouter, Query
 
 from app.schemas.options import (
     FullOptionChainResponse,
+    OISnapshotPoint,
+    OITrendResponse,
     OptionsPayoffRequest,
     OptionsPayoffResponse,
 )
@@ -31,7 +33,27 @@ async def get_full_option_chain(
 @router.post("/payoff", response_model=OptionsPayoffResponse)
 async def compute_options_payoff(request: OptionsPayoffRequest):
     """
-    Computes multi-leg F&O expiry payoff curve, Max Profit, Max Loss, Breakevens,
-    Probability of Profit, SPAN margin estimate, and Net Portfolio Greeks (Delta, Theta, Gamma, Vega).
+    Computes multi-leg F&O expiry payoff curve AND dynamic T+N / What-If IV & Spot Black-Scholes
+    curve, Calendar/Diagonal spreads, Max Profit/Loss, Breakevens, POP, Margin, and Net Greeks.
     """
     return await options_service.compute_payoff(request)
+
+
+@router.get("/oi-trend", response_model=OITrendResponse)
+async def get_intraday_oi_trend(
+    underlying: str = Query("NIFTY 50", description="Underlying index (NIFTY 50, BANKNIFTY, FINNIFTY, SENSEX)"),
+    limit: int = Query(36, ge=6, le=120, description="Maximum intraday snapshots to return"),
+):
+    """
+    Returns intraday Call OI vs Put OI & PCR time-series from SQLite plus strike-level
+    Long/Short Buildup, Short Covering, and Long Unwinding classifications.
+    """
+    return await options_service.get_oi_trend(underlying=underlying, limit=limit)
+
+
+@router.post("/oi-snapshot", response_model=OISnapshotPoint)
+async def capture_oi_snapshot(
+    underlying: str = Query("NIFTY 50", description="Underlying index"),
+):
+    """Captures and persists an immediate live Option Chain OI & PCR snapshot into local SQLite."""
+    return await options_service.record_oi_snapshot(underlying=underlying)

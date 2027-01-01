@@ -52,6 +52,7 @@ class PayoffLegInput(BaseModel):
     strike: float = Field(..., gt=0)
     lots: int = Field(default=1, ge=1, le=50)
     premium: Optional[float] = Field(default=None, gt=0)
+    expiry_offset_days: int = Field(default=0, ge=0, le=30, description="0 = near weekly, 7 = next weekly (Calendar/Diagonal)")
 
 
 class OptionsPayoffRequest(BaseModel):
@@ -63,11 +64,16 @@ class OptionsPayoffRequest(BaseModel):
             "IRON_CONDOR",
             "BULL_CALL_SPREAD",
             "BEAR_PUT_SPREAD",
+            "CALENDAR_SPREAD",
+            "DIAGONAL_SPREAD",
             "CUSTOM",
         ]
     ] = Field(default=None)
     lots: int = Field(default=1, ge=1, le=50)
     legs: List[PayoffLegInput] = Field(default_factory=list)
+    days_forward: float = Field(default=0.0, ge=0.0, le=30.0, description="T+N days forward from today (0 = T+0 live curve)")
+    iv_shift_pct: float = Field(default=0.0, ge=-15.0, le=15.0, description="Parallel IV stress shift in % points")
+    spot_shift_pct: float = Field(default=0.0, ge=-10.0, le=10.0, description="Simulated Spot % shock for MTM P&L")
 
 
 class ResolvedPayoffLeg(BaseModel):
@@ -78,6 +84,8 @@ class ResolvedPayoffLeg(BaseModel):
     lots: int
     quantity: int
     premium: float
+    iv: float = 13.5
+    expiry_offset_days: int = 0
     delta: float
     theta: float
     gamma: float
@@ -87,6 +95,7 @@ class ResolvedPayoffLeg(BaseModel):
 class PayoffPoint(BaseModel):
     spot: float
     pnl: float
+    target_pnl: Optional[float] = None
 
 
 class OptionsPayoffResponse(BaseModel):
@@ -107,8 +116,53 @@ class OptionsPayoffResponse(BaseModel):
     net_gamma: float
     net_vega: float
     estimated_margin_inr: float
+    days_to_expiry: float = 3.0
+    days_forward: float = 0.0
+    iv_shift_pct: float = 0.0
+    spot_shift_pct: float = 0.0
+    simulated_spot: float = 0.0
+    simulated_mtm_pnl: float = 0.0
     payoff_curve: List[PayoffPoint]
+    target_date_curve: List[PayoffPoint] = Field(default_factory=list)
     disclaimer: str
+
+
+class OISnapshotPoint(BaseModel):
+    captured_at: str
+    time_label: str
+    spot_price: float
+    total_ce_oi: int
+    total_pe_oi: int
+    pcr: float
+    atm_iv: float
+    max_pain_strike: float
+    call_wall: float
+    put_wall: float
+
+
+class StrikeBuildupItem(BaseModel):
+    strike: float
+    option_type: Literal["CE", "PE"]
+    ltp: float
+    oi: int
+    oi_change: int
+    buildup: Literal["LONG_BUILDUP", "SHORT_BUILDUP", "SHORT_COVERING", "LONG_UNWINDING"]
+
+
+class OITrendResponse(BaseModel):
+    underlying: str
+    current_pcr: float
+    pcr_delta: float
+    ce_oi_delta: int
+    pe_oi_delta: int
+    dominant_signal: Literal[
+        "BULLISH_PUT_WRITING",
+        "BEARISH_CALL_WRITING",
+        "SHORT_COVERING_RALLY",
+        "RANGEBOUND_WRITING",
+    ]
+    snapshots: List[OISnapshotPoint]
+    strike_buildups: List[StrikeBuildupItem]
 
 
 class PaperOptionDeployResult(BaseModel):

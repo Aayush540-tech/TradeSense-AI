@@ -1,9 +1,50 @@
 /* TradeSense AI — Sensibull-Style Option Chain, OI Walls & Multi-Leg Payoff Studio (Phase U3) */
 
 let payoffChartInstance = null;
+let oiTrendChartInstance = null;
 
 async function refreshOptionChainAndPayoff() {
-  await Promise.all([refreshOptionChain(), computeCurrentPayoff()]);
+  await Promise.all([refreshOptionChain(), computeCurrentPayoff(), refreshOITrend()]);
+}
+
+function switchOptionsSubTab(tabName) {
+  ['chain', 'oitrend'].forEach((t) => {
+    const p = document.getElementById(`opt-panel-${t}`);
+    const b = document.getElementById(`opt-subtab-${t}`);
+    if (p) p.classList.add('hidden');
+    if (b) b.className = 'subtab-inactive px-3 py-2.5 text-xs font-medium transition';
+  });
+  const ap = document.getElementById(`opt-panel-${tabName}`);
+  const ab = document.getElementById(`opt-subtab-${tabName}`);
+  if (ap) ap.classList.remove('hidden');
+  if (ab) ab.className = 'subtab-active px-3 py-2.5 text-xs font-semibold transition';
+  if (tabName === 'oitrend') {
+    refreshOITrend();
+  }
+}
+
+function onPayoffWhatIfChange() {
+  const days = parseFloat((document.getElementById('opt-slider-days') && document.getElementById('opt-slider-days').value) || '0');
+  const iv = parseFloat((document.getElementById('opt-slider-iv') && document.getElementById('opt-slider-iv').value) || '0');
+  const spot = parseFloat((document.getElementById('opt-slider-spot') && document.getElementById('opt-slider-spot').value) || '0');
+
+  const dEl = document.getElementById('opt-days-val');
+  const ivEl = document.getElementById('opt-iv-val');
+  const spEl = document.getElementById('opt-spot-val');
+  if (dEl) dEl.textContent = `T+${days.toFixed(1)}d`;
+  if (ivEl) ivEl.textContent = `${iv >= 0 ? '+' : ''}${iv.toFixed(1)}%`;
+  if (spEl) spEl.textContent = `${spot >= 0 ? '+' : ''}${spot.toFixed(1)}%`;
+  computeCurrentPayoff();
+}
+
+function resetPayoffWhatIf() {
+  const sD = document.getElementById('opt-slider-days');
+  const sI = document.getElementById('opt-slider-iv');
+  const sS = document.getElementById('opt-slider-spot');
+  if (sD) sD.value = '0';
+  if (sI) sI.value = '0';
+  if (sS) sS.value = '0';
+  onPayoffWhatIfChange();
 }
 
 async function refreshOptionChain() {
@@ -199,9 +240,13 @@ function loadPayoffPreset(preset) {
 async function computeCurrentPayoff() {
   const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
   const lots = Math.max(1, parseInt((document.getElementById('opt-lots') && document.getElementById('opt-lots').value) || '1', 10));
+  const days_forward = parseFloat((document.getElementById('opt-slider-days') && document.getElementById('opt-slider-days').value) || '0');
+  const iv_shift_pct = parseFloat((document.getElementById('opt-slider-iv') && document.getElementById('opt-slider-iv').value) || '0');
+  const spot_shift_pct = parseFloat((document.getElementById('opt-slider-spot') && document.getElementById('opt-slider-spot').value) || '0');
+
   const payload = window.TS.currentPayoffPreset === 'CUSTOM' && window.TS.customPayoffLegs.length
-    ? { underlying, preset: 'CUSTOM', lots, legs: window.TS.customPayoffLegs }
-    : { underlying, preset: window.TS.currentPayoffPreset, lots };
+    ? { underlying, preset: 'CUSTOM', lots, legs: window.TS.customPayoffLegs, days_forward, iv_shift_pct, spot_shift_pct }
+    : { underlying, preset: window.TS.currentPayoffPreset, lots, days_forward, iv_shift_pct, spot_shift_pct };
 
   try {
     const res = await fetch('/api/v1/options/payoff', {
@@ -212,13 +257,25 @@ async function computeCurrentPayoff() {
     if (!res.ok) return;
     const data = await res.json();
 
-    document.getElementById('payoff-strategy-title').textContent = `${data.strategy_name} · ${data.underlying}`;
+    document.getElementById('payoff-strategy-title').textContent = `${data.strategy_name} · ${data.underlying} (${data.days_to_expiry}d DTE)`;
     document.getElementById('payoff-max-profit').textContent = data.max_profit_label;
     document.getElementById('payoff-max-loss').textContent = data.max_loss_label;
     document.getElementById('payoff-breakevens').textContent = (data.breakevens && data.breakevens.length) ? data.breakevens.join(' / ') : 'N/A';
     document.getElementById('payoff-pop').textContent = `${data.probability_of_profit_pct}%`;
     document.getElementById('payoff-margin').textContent = `₹${Math.round(data.estimated_margin_inr).toLocaleString('en-IN')}`;
     document.getElementById('payoff-greeks').textContent = `Δ ${data.net_delta} · Θ ${data.net_theta}/d · Γ ${data.net_gamma} · ν ${data.net_vega}`;
+
+    const simMtmEl = document.getElementById('payoff-sim-mtm');
+    if (simMtmEl) {
+      const m = Number(data.simulated_mtm_pnl || 0);
+      simMtmEl.textContent = `${fmtInr(m, true)} @ ₹${Number(data.simulated_spot || data.spot_price).toLocaleString('en-IN')}`;
+      simMtmEl.className = `font-mono font-semibold text-xs ${m >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+    }
+
+    const daysSlider = document.getElementById('opt-slider-days');
+    if (daysSlider && data.days_to_expiry) {
+      daysSlider.max = String(Math.max(1, Number(data.days_to_expiry)));
+    }
 
     const legsEl = document.getElementById('payoff-legs-list');
     legsEl.innerHTML = '';
@@ -239,45 +296,64 @@ async function computeCurrentPayoff() {
       legsEl.appendChild(clr);
     }
 
-    renderPayoffChart(data.payoff_curve || []);
+    renderPayoffChart(data.payoff_curve || [], data.days_forward || 0);
   } catch (e) {}
 }
 
-function renderPayoffChart(curve) {
+function renderPayoffChart(curve, daysForward = 0) {
   const canvas = document.getElementById('payoffChart');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (payoffChartInstance) payoffChartInstance.destroy();
 
+  const hasTarget = curve.some((p) => p.target_pnl !== null && p.target_pnl !== undefined);
+  const datasets = [{
+    label: 'Expiry P&L',
+    data: curve.map((p) => p.pnl),
+    borderWidth: 2,
+    pointRadius: 0,
+    tension: 0.1,
+    fill: { target: 'origin', above: 'rgba(34, 197, 94, 0.16)', below: 'rgba(239, 68, 68, 0.16)' },
+    segment: {
+      borderColor: (c) => (c.p0.parsed.y >= 0 && c.p1.parsed.y >= 0 ? '#22c55e' : '#ef4444'),
+    },
+  }];
+
+  if (hasTarget) {
+    datasets.push({
+      label: `T+${Number(daysForward).toFixed(1)}d What-If P&L`,
+      data: curve.map((p) => p.target_pnl),
+      borderColor: '#38bdf8',
+      borderWidth: 1.75,
+      borderDash: [5, 3],
+      pointRadius: 0,
+      tension: 0.25,
+      fill: false,
+    });
+  }
+
   payoffChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
       labels: curve.map((p) => Math.round(p.spot)),
-      datasets: [{
-        label: 'Expiry P&L',
-        data: curve.map((p) => p.pnl),
-        borderWidth: 2,
-        pointRadius: 0,
-        tension: 0.1,
-        fill: { target: 'origin', above: 'rgba(34, 197, 94, 0.18)', below: 'rgba(239, 68, 68, 0.18)' },
-        segment: {
-          borderColor: (c) => (c.p0.parsed.y >= 0 && c.p1.parsed.y >= 0 ? '#22c55e' : '#ef4444'),
-        },
-      }],
+      datasets,
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
-        legend: { display: false },
+        legend: {
+          display: true,
+          labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10, family: 'JetBrains Mono' } },
+        },
         tooltip: {
           backgroundColor: '#10131a',
           borderColor: 'rgba(255,255,255,0.12)',
           borderWidth: 1,
           callbacks: {
-            title: (items) => `Expiry Spot: ${items[0].label}`,
-            label: (c) => ` P&L: ${fmtInr(c.parsed.y, true)}`,
+            title: (items) => `Spot: ${items[0].label}`,
+            label: (c) => ` ${c.dataset.label}: ${fmtInr(c.parsed.y, true)}`,
           },
         },
       },
@@ -293,6 +369,139 @@ function renderPayoffChart(curve) {
         },
       },
     },
+  });
+}
+
+/* ==================== INTRADAY OI & PCR TREND TRACKER (Phase P11) ==================== */
+async function refreshOITrend() {
+  const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+  try {
+    const res = await fetch(`/api/v1/options/oi-trend?underlying=${encodeURIComponent(underlying)}&limit=36`);
+    if (!res.ok) return;
+    const data = await res.json();
+
+    const sigEl = document.getElementById('oi-dominant-signal');
+    if (sigEl) {
+      sigEl.textContent = String(data.dominant_signal || 'RANGEBOUND_WRITING').replace(/_/g, ' ');
+      sigEl.className = data.dominant_signal === 'BULLISH_PUT_WRITING' || data.dominant_signal === 'SHORT_COVERING_RALLY'
+        ? 'px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+        : data.dominant_signal === 'BEARISH_CALL_WRITING'
+          ? 'px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30'
+          : 'px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-white/[0.06] text-slate-300 border border-white/10';
+    }
+
+    const pcrDeltaEl = document.getElementById('oi-pcr-delta');
+    if (pcrDeltaEl) {
+      const d = Number(data.pcr_delta || 0);
+      pcrDeltaEl.textContent = `PCR ${Number(data.current_pcr).toFixed(2)} (${d >= 0 ? '+' : ''}${d.toFixed(2)}) · CE Δ ${(data.ce_oi_delta / 100000).toFixed(1)}L · PE Δ ${(data.pe_oi_delta / 100000).toFixed(1)}L`;
+    }
+
+    renderOITrendChart(data.snapshots || []);
+    renderStrikeBuildupTable(data.strike_buildups || []);
+  } catch (e) {}
+}
+
+async function captureOISnapshotNow() {
+  const underlying = (document.getElementById('opt-underlying') && document.getElementById('opt-underlying').value) || 'NIFTY 50';
+  const res = await fetch(`/api/v1/options/oi-snapshot?underlying=${encodeURIComponent(underlying)}`, { method: 'POST' });
+  if (res.ok) {
+    showToast(`Captured live OI & PCR snapshot for ${underlying}`, 'success', 2200);
+    await refreshOITrend();
+  }
+}
+
+function renderOITrendChart(snaps) {
+  const canvas = document.getElementById('oiTrendChart');
+  if (!canvas || !snaps.length) return;
+  const ctx = canvas.getContext('2d');
+  if (oiTrendChartInstance) oiTrendChartInstance.destroy();
+
+  oiTrendChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: snaps.map((s) => s.time_label),
+      datasets: [
+        {
+          label: 'Put OI (Lakhs)',
+          data: snaps.map((s) => Number((s.total_pe_oi / 100000).toFixed(1))),
+          borderColor: '#22c55e',
+          backgroundColor: 'rgba(34, 197, 94, 0.1)',
+          borderWidth: 2,
+          tension: 0.25,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Call OI (Lakhs)',
+          data: snaps.map((s) => Number((s.total_ce_oi / 100000).toFixed(1))),
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          borderWidth: 2,
+          tension: 0.25,
+          yAxisID: 'y',
+        },
+        {
+          label: 'PCR',
+          data: snaps.map((s) => s.pcr),
+          borderColor: '#38bdf8',
+          borderDash: [4, 3],
+          borderWidth: 1.8,
+          tension: 0.25,
+          yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10, family: 'JetBrains Mono' } } },
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.035)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' } } },
+        y: {
+          position: 'left',
+          grid: { color: 'rgba(255,255,255,0.045)' },
+          ticks: { color: '#94a3b8', font: { size: 10, family: 'JetBrains Mono' }, callback: (v) => `${v}L` },
+        },
+        y1: {
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#38bdf8', font: { size: 10, family: 'JetBrains Mono' } },
+        },
+      },
+    },
+  });
+}
+
+function renderStrikeBuildupTable(items) {
+  const tbody = document.getElementById('oi-buildup-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  items.forEach((it) => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-white/[0.02]';
+    const bCls = it.buildup === 'LONG_BUILDUP'
+      ? 'text-emerald-400'
+      : it.buildup === 'SHORT_BUILDUP'
+        ? 'text-rose-400'
+        : it.buildup === 'SHORT_COVERING'
+          ? 'text-cyan-300'
+          : 'text-amber-300';
+    const cells = [
+      { text: `${Math.round(it.strike)} ${it.option_type}`, cls: 'px-2.5 py-1.5 text-white font-semibold' },
+      { text: `₹${Number(it.ltp).toFixed(1)}`, cls: 'px-2.5 py-1.5 text-right text-slate-300' },
+      { text: `${(it.oi / 100000).toFixed(1)}L`, cls: 'px-2.5 py-1.5 text-right text-slate-300' },
+      { text: `${it.oi_change >= 0 ? '+' : ''}${(it.oi_change / 100000).toFixed(2)}L`, cls: `px-2.5 py-1.5 text-right ${it.oi_change >= 0 ? 'text-emerald-400' : 'text-rose-400'}` },
+      { text: it.buildup.replace(/_/g, ' '), cls: `px-2.5 py-1.5 text-right text-[10px] font-semibold ${bCls}` },
+    ];
+    cells.forEach((c) => {
+      const td = document.createElement('td');
+      td.className = c.cls;
+      td.textContent = c.text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
   });
 }
 

@@ -229,6 +229,16 @@ class LocalDatabase:
                     );
                     CREATE INDEX IF NOT EXISTS idx_price_alerts_user_status
                         ON price_alerts (user_id, status);
+
+                    CREATE TABLE IF NOT EXISTS morning_briefs (
+                        brief_key TEXT PRIMARY KEY,
+                        trade_date TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        payload_json TEXT NOT NULL,
+                        generated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_morning_briefs_date
+                        ON morning_briefs (trade_date DESC);
                     """
                 )
             self._initialized = True
@@ -928,6 +938,35 @@ class LocalDatabase:
                 )
                 return cur.rowcount > 0
 
+    # ---------------- Pre-Market Morning Brief Cache (Phase P10) ----------------
+
+    def upsert_morning_brief(self, trade_date: str, symbol: str, payload_json: str, generated_at: str):
+        self._ensure_init()
+        brief_key = f"{trade_date}:{symbol.upper().strip()}"
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO morning_briefs (brief_key, trade_date, symbol, payload_json, generated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(brief_key) DO UPDATE SET
+                        payload_json = excluded.payload_json,
+                        generated_at = excluded.generated_at
+                    """,
+                    (brief_key, trade_date, symbol.upper().strip(), payload_json, generated_at),
+                )
+
+    def load_morning_brief(self, trade_date: str, symbol: str) -> Optional[Dict[str, Any]]:
+        self._ensure_init()
+        brief_key = f"{trade_date}:{symbol.upper().strip()}"
+        with self._lock:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT brief_key, trade_date, symbol, payload_json, generated_at FROM morning_briefs WHERE brief_key = ?",
+                    (brief_key,),
+                ).fetchone()
+                return dict(row) if row else None
+
     # ---------------- Backup, Restore & Rolling Snapshots (Phase P8) ----------------
 
     BACKUP_TABLES = (
@@ -942,6 +981,7 @@ class LocalDatabase:
         "saved_strategies",
         "custom_watchlist",
         "price_alerts",
+        "morning_briefs",
     )
 
     def get_table_counts(self) -> Dict[str, int]:

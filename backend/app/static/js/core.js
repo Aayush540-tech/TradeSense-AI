@@ -203,7 +203,7 @@ function renderMarkdownInto(container, rawText) {
 }
 
 /* ==================== WORKSPACE NAVIGATION & SIDEBAR ==================== */
-const WORKSPACE_TABS = ['paper', 'options', 'guardian', 'backtest', 'copilot', 'research'];
+const WORKSPACE_TABS = ['paper', 'options', 'guardian', 'backtest', 'scanner', 'copilot', 'research'];
 
 function switchTab(tabId) {
   if (!WORKSPACE_TABS.includes(tabId)) tabId = 'paper';
@@ -233,6 +233,8 @@ function switchTab(tabId) {
     if (typeof refreshOptionChainAndPayoff === 'function') refreshOptionChainAndPayoff();
   } else if (tabId === 'backtest') {
     if (typeof initBacktestView === 'function') initBacktestView();
+  } else if (tabId === 'scanner') {
+    if (typeof initScannerView === 'function') initScannerView();
   } else if (tabId === 'guardian') {
     if (typeof refreshScorecard === 'function') refreshScorecard();
     if (typeof refreshAnalyticsOverview === 'function') refreshAnalyticsOverview();
@@ -261,8 +263,10 @@ const COMMAND_ITEMS = [
   { id: 'cmd-options', label: 'Option Chain, OI Walls & Payoff Builder', group: 'Workspaces', shortcut: '2', run: () => switchTab('options') },
   { id: 'cmd-guardian', label: 'Risk Guardian, Journal & AI Coach', group: 'Workspaces', shortcut: '3', run: () => switchTab('guardian') },
   { id: 'cmd-backtest', label: 'No-Code Long/Short Backtest Studio', group: 'Workspaces', shortcut: '4', run: () => switchTab('backtest') },
-  { id: 'cmd-copilot', label: 'Gemini Flash AI Risk Copilot', group: 'Workspaces', shortcut: '5', run: () => switchTab('copilot') },
-  { id: 'cmd-research', label: 'Vernacular PDF & Interview Research Desk', group: 'Workspaces', shortcut: '6', run: () => switchTab('research') },
+  { id: 'cmd-scanner', label: 'Pre-Market CPR Brief & Live NSE Scanner', group: 'Workspaces', shortcut: '5', run: () => switchTab('scanner') },
+  { id: 'cmd-copilot', label: 'Gemini Flash AI Risk Copilot', group: 'Workspaces', shortcut: '6', run: () => switchTab('copilot') },
+  { id: 'cmd-research', label: 'Vernacular PDF & Interview Research Desk', group: 'Workspaces', shortcut: '7', run: () => switchTab('research') },
+  { id: 'cmd-morning-brief', label: 'Generate 09:00 AM Pre-Market Morning Brief', group: 'Actions', shortcut: '', run: () => { switchTab('scanner'); generateMorningBrief(true); } },
   { id: 'cmd-broker', label: 'Open Upstox Broker, Watchlist & Backup Settings', group: 'System', shortcut: 'B', run: () => openBrokerModal() },
   { id: 'cmd-alerts', label: 'Open Price, Indicator & OI Alerts Drawer', group: 'Actions', shortcut: 'A', run: () => openAlertsDrawer() },
   { id: 'cmd-debrief', label: 'Generate End-of-Day AI Trading Coach Debrief', group: 'Actions', shortcut: '', run: () => { switchTab('guardian'); switchRiskSubTab('coach'); generateCoachDebrief(); } },
@@ -355,7 +359,7 @@ document.addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-  if (e.key >= '1' && e.key <= '6') {
+  if (e.key >= '1' && e.key <= '7') {
     const idx = parseInt(e.key, 10) - 1;
     if (WORKSPACE_TABS[idx]) switchTab(WORKSPACE_TABS[idx]);
   } else if (e.key === '[') {
@@ -368,6 +372,8 @@ document.addEventListener('keydown', (e) => {
       loadLiveCandleChart();
     } else if (window.TS.activeTab === 'options' && typeof refreshOptionChainAndPayoff === 'function') {
       refreshOptionChainAndPayoff();
+    } else if (window.TS.activeTab === 'scanner' && typeof refreshLiveScanner === 'function') {
+      refreshLiveScanner();
     } else if (window.TS.activeTab === 'guardian' && typeof refreshScorecard === 'function') {
       refreshScorecard();
       refreshAnalyticsOverview();

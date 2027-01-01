@@ -16,6 +16,7 @@ JS_MODULES = [
     "copilot_research.js",
     "broker.js",
     "alerts.js",
+    "scanner.js",
 ]
 
 
@@ -115,6 +116,16 @@ async def test_root_serves_html_dashboard():
         assert "regime-strip-paper" in content
         assert "regime-pill-paper" in content
         assert "regime-pill-options" in content
+
+        # Phase P10 Pre-Market Morning Brief, Live NSE Scanner & Chart CPR Overlay checks
+        assert "tab-scanner" in content
+        assert "tab-btn-scanner" in content
+        assert "morning-brief-section" in content
+        assert "live-scanner-section" in content
+        assert "btn-generate-brief" in content
+        assert "scanner-table-body" in content
+        assert "btn-ov-cpr" in content
+        assert "btn-ov-pivots" in content
 
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)

@@ -13,7 +13,7 @@ from app.services.alerts_service import alert_engine
 from app.services.coach_service import auto_order_sync
 from app.services.market_feed import market_feed
 from app.services.paper_trading_service import paper_engine
-from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system, alerts
+from app.routers import stream, chat, research, risk, backtest, paper, broker, options, analytics, system, alerts, scanner
 from app.routers.system import is_request_pin_authorized
 
 logging.basicConfig(
@@ -93,6 +93,7 @@ app.include_router(options.router)
 app.include_router(analytics.router)
 app.include_router(system.router)
 app.include_router(alerts.router)
+app.include_router(scanner.router)
 
 # Mount Static UI Directory
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")

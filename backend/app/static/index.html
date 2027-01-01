@@ -356,18 +356,25 @@
           <span class="sidebar-label text-[10px] font-mono text-slate-500">4</span>
         </button>
 
-        <button id="tab-btn-copilot" type="button" onclick="switchTab('copilot')" title="AI Copilot (5)"
+        <button id="tab-btn-scanner" type="button" onclick="switchTab('scanner')" title="Scanner &amp; Morning Brief (5)"
           class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
-          <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
-          <span class="sidebar-label flex-1 text-left">AI Copilot</span>
+          <i data-lucide="radar" class="w-4 h-4 flex-shrink-0"></i>
+          <span class="sidebar-label flex-1 text-left">Scanner &amp; Brief</span>
           <span class="sidebar-label text-[10px] font-mono text-slate-500">5</span>
         </button>
 
-        <button id="tab-btn-research" type="button" onclick="switchTab('research')" title="Filing Research (6)"
+        <button id="tab-btn-copilot" type="button" onclick="switchTab('copilot')" title="AI Copilot (6)"
+          class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
+          <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
+          <span class="sidebar-label flex-1 text-left">AI Copilot</span>
+          <span class="sidebar-label text-[10px] font-mono text-slate-500">6</span>
+        </button>
+
+        <button id="tab-btn-research" type="button" onclick="switchTab('research')" title="Filing Research (7)"
           class="tab-btn-inactive sidebar-nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all">
           <i data-lucide="file-text" class="w-4 h-4 flex-shrink-0"></i>
           <span class="sidebar-label flex-1 text-left">Filing Research</span>
-          <span class="sidebar-label text-[10px] font-mono text-slate-500">6</span>
+          <span class="sidebar-label text-[10px] font-mono text-slate-500">7</span>
         </button>
       </nav>
 
@@ -479,6 +486,10 @@
                     class="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 transition">EMA50</button>
                   <button id="btn-ov-vwap" type="button" onclick="toggleChartOverlay('vwap')"
                     class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 transition">VWAP</button>
+                  <button id="btn-ov-cpr" type="button" onclick="togglePivotOverlay('cpr')"
+                    class="opacity-40 px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 transition">CPR</button>
+                  <button id="btn-ov-pivots" type="button" onclick="togglePivotOverlay('pivots')"
+                    class="opacity-40 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">PDH/PDL</button>
                 </div>
               </div>
               <div id="chart-ohlc-readout" class="text-[11px] font-mono text-slate-400">O — H — L — C —</div>
@@ -1281,7 +1292,117 @@
       </section>
 
       <!-- ================================================================== -->
-      <!-- WORKSPACE 5: GEMINI FLASH AI COPILOT (FORMATTED MARKDOWN STREAM)   -->
+      <!-- WORKSPACE 5: PRE-MARKET CPR BRIEF & LIVE NSE MULTI-SYMBOL SCANNER  -->
+      <!-- ================================================================== -->
+      <section id="tab-scanner" class="hidden max-w-[1440px] mx-auto space-y-4">
+        <!-- Pre-Market Morning Brief Card -->
+        <div id="morning-brief-section" class="ts-panel p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 class="text-sm font-semibold text-white">Pre-Market Morning Brief &amp; CPR Pivots</h1>
+              <p class="text-[11px] text-slate-400">Daily Central Pivot Range (TC/P/BC), Floor Pivots, PDH/PDL, Opening Gap, Option Chain OI Walls &amp; AI Gameplan</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="brief-symbol-select" onchange="generateMorningBrief(false)" class="ts-input px-2.5 py-1.5 text-xs font-mono font-semibold">
+                <option value="NIFTY 50">NIFTY 50</option>
+                <option value="BANKNIFTY">BANKNIFTY</option>
+                <option value="FINNIFTY">FINNIFTY</option>
+                <option value="SENSEX">SENSEX</option>
+              </select>
+              <select id="brief-lang-select" class="ts-input px-2.5 py-1.5 text-xs">
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="gu">Gujarati (ગુજરાતી)</option>
+                <option value="mr">Marathi (मराठी)</option>
+              </select>
+              <button id="btn-generate-brief" type="button" onclick="generateMorningBrief(true)" class="ts-btn-primary px-3.5 py-1.5 text-xs">Generate Brief</button>
+            </div>
+          </div>
+
+          <!-- Structural Levels Strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
+              <div class="text-[10px] text-slate-500">CPR (BC · Pivot · TC)</div>
+              <div id="brief-cpr-levels" class="font-mono font-semibold text-indigo-300 mt-0.5">—</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
+              <div class="text-[10px] text-slate-500">Prev Day High / Low</div>
+              <div id="brief-pdh-pdl" class="font-mono font-semibold text-white mt-0.5">—</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
+              <div class="text-[10px] text-slate-500">Floor Pivots (R1 / S1)</div>
+              <div id="brief-r1-s1" class="font-mono text-slate-200 mt-0.5">—</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
+              <div class="text-[10px] text-slate-500">Opening Gap</div>
+              <div id="brief-gap" class="font-mono text-white mt-0.5">—</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#0c0f16] border border-white/[0.06]">
+              <div class="text-[10px] text-slate-500">Option Chain OI Walls</div>
+              <div id="brief-oi-walls" class="font-mono text-amber-300 mt-0.5">—</div>
+            </div>
+          </div>
+
+          <!-- Headline + 3-Bullet Gameplan -->
+          <div class="p-3.5 rounded-lg bg-[#0c0f16] border border-white/[0.06] space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="brief-bias-badge" class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-white/[0.06] text-slate-300">NEUTRAL</span>
+                <span id="brief-cpr-badge" class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-indigo-500/20 text-indigo-300">CPR</span>
+                <span id="brief-headline" class="text-xs font-semibold text-white">Click "Generate Brief" for today's Pre-Market Gameplan.</span>
+              </div>
+              <span id="brief-model-badge" class="text-[10px] font-mono text-slate-500">quant-cpr-engine</span>
+            </div>
+            <ul id="brief-bullets" class="space-y-1.5"></ul>
+            <div id="brief-risk-reminder" class="text-[11px] text-amber-300/90 pt-1.5 border-t border-white/[0.05]"></div>
+          </div>
+        </div>
+
+        <!-- Live Multi-Symbol Technical Scanner Table -->
+        <div id="live-scanner-section" class="ts-panel overflow-hidden">
+          <div class="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-white">Live Multi-Symbol NSE Setup Scanner</div>
+              <div id="scanner-summary-counts" class="text-[11px] font-mono text-slate-400">Scanning indices &amp; watchlist...</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="scanner-tf-select" onchange="refreshLiveScanner()" class="ts-input px-2.5 py-1 text-xs font-mono">
+                <option value="60" selected>1m Bar</option>
+                <option value="300">5m Bar</option>
+                <option value="900">15m Bar</option>
+              </select>
+              <select id="scanner-bias-select" onchange="refreshLiveScanner()" class="ts-input px-2.5 py-1 text-xs">
+                <option value="ALL">All Signals</option>
+                <option value="BULLISH">Bullish Only</option>
+                <option value="BEARISH">Bearish Only</option>
+                <option value="WATCHLIST">My NSE Watchlist</option>
+              </select>
+              <button id="btn-run-scanner" type="button" onclick="refreshLiveScanner()" class="ts-btn-ghost px-3 py-1 text-xs">Scan Now</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full font-mono text-xs">
+              <thead class="text-[10px] uppercase text-slate-500 border-b border-white/[0.06] bg-[#0c0f16]">
+                <tr>
+                  <th class="px-3 py-2 text-left">Symbol</th>
+                  <th class="px-3 py-2 text-right">LTP / Chg</th>
+                  <th class="px-3 py-2 text-left">CPR</th>
+                  <th class="px-3 py-2 text-right">RSI(14)</th>
+                  <th class="px-3 py-2 text-left">VWAP / ST</th>
+                  <th class="px-3 py-2 text-left">Active Setups</th>
+                  <th class="px-3 py-2 text-right">Score</th>
+                  <th class="px-3 py-2 text-right">Quick Action</th>
+                </tr>
+              </thead>
+              <tbody id="scanner-table-body" class="divide-y divide-white/[0.04]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- WORKSPACE 6: GEMINI FLASH AI COPILOT (FORMATTED MARKDOWN STREAM)   -->
       <!-- ================================================================== -->
       <section id="tab-copilot"
         class="hidden max-w-4xl mx-auto h-[calc(100vh-96px)] flex flex-col ts-panel overflow-hidden">
@@ -1474,14 +1595,14 @@
         class="max-w-[1440px] mx-auto pt-3 pb-2 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
         <span>Statutory Regulatory Notice: TradeSense AI is a personal quantitative risk, paper-trading, and educational
           research workstation. Not a SEBI-registered Investment Adviser or Research Analyst.</span>
-        <span class="font-mono">Shortcuts: 1–6 Tabs · ⌘K Palette · R Refresh · [ Sidebar</span>
+        <span class="font-mono">Shortcuts: 1–7 Tabs · A Alerts · ⌘K Palette · R Refresh · [ Sidebar</span>
       </footer>
     </main>
   </div>
 
   <!-- ==================== MOBILE BOTTOM NAVIGATION BAR ==================== -->
   <nav id="mobile-bottom-nav"
-    class="md:hidden fixed bottom-0 inset-x-0 bg-[#0c0f16]/95 backdrop-blur border-t border-white/[0.08] grid grid-cols-6 z-30">
+    class="md:hidden fixed bottom-0 inset-x-0 bg-[#0c0f16]/95 backdrop-blur border-t border-white/[0.08] grid grid-cols-7 z-30">
     <button id="mob-tab-paper" type="button" onclick="switchTab('paper')"
       class="flex flex-col items-center justify-center py-1.5 text-[10px] text-blue-400 font-semibold">
       <i data-lucide="candlestick-chart" class="w-4 h-4 mb-0.5"></i>Paper
@@ -1497,6 +1618,10 @@
     <button id="mob-tab-backtest" type="button" onclick="switchTab('backtest')"
       class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
       <i data-lucide="flask-conical" class="w-4 h-4 mb-0.5"></i>Test
+    </button>
+    <button id="mob-tab-scanner" type="button" onclick="switchTab('scanner')"
+      class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
+      <i data-lucide="radar" class="w-4 h-4 mb-0.5"></i>Scan
     </button>
     <button id="mob-tab-copilot" type="button" onclick="switchTab('copilot')"
       class="flex flex-col items-center justify-center py-1.5 text-[10px] text-slate-400">
@@ -1842,6 +1967,7 @@
   <script src="/static/js/copilot_research.js"></script>
   <script src="/static/js/broker.js"></script>
   <script src="/static/js/alerts.js"></script>
+  <script src="/static/js/scanner.js"></script>
 </body>
 
 </html>

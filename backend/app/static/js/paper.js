@@ -6,8 +6,10 @@ let lwEma20Series = null;
 let lwEma50Series = null;
 let lwVwapSeries = null;
 let lwPriceLines = [];
+let lwPivotLines = [];
 let lwLastCandle = null;
 const lwOverlayVisible = { ema20: true, ema50: true, vwap: true };
+const lwPivotVisible = { cpr: false, pivots: false };
 
 /* ==================== LIGHTWEIGHT CANDLESTICK CHART ==================== */
 function ensureLightweightChart() {
@@ -84,6 +86,60 @@ function toggleChartOverlay(name) {
   }
 }
 
+async function togglePivotOverlay(kind) {
+  lwPivotVisible[kind] = !lwPivotVisible[kind];
+  const btn = document.getElementById(`btn-ov-${kind}`);
+  if (btn) btn.classList.toggle('opacity-40', !lwPivotVisible[kind]);
+  const sym = (document.getElementById('chart-symbol-select') && document.getElementById('chart-symbol-select').value) || 'NIFTY 50';
+  await renderChartPivotLines(sym);
+}
+
+async function renderChartPivotLines(sym) {
+  if (!lwCandleSeries) return;
+  lwPivotLines.forEach((pl) => { try { lwCandleSeries.removePriceLine(pl); } catch (e) {} });
+  lwPivotLines = [];
+  if (!lwPivotVisible.cpr && !lwPivotVisible.pivots) return;
+
+  try {
+    const res = await fetch(`/api/v1/scanner/pivots?symbol=${encodeURIComponent(sym)}`);
+    if (!res.ok) return;
+    const p = await res.json();
+
+    if (lwPivotVisible.cpr) {
+      [
+        { price: p.cpr_top, title: 'TC', color: '#818cf8' },
+        { price: p.pivot, title: 'PIVOT', color: '#a5b4fc' },
+        { price: p.cpr_bottom, title: 'BC', color: '#818cf8' },
+      ].forEach((lvl) => {
+        lwPivotLines.push(lwCandleSeries.createPriceLine({
+          price: lvl.price,
+          color: lvl.color,
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: lvl.title,
+        }));
+      });
+    }
+
+    if (lwPivotVisible.pivots) {
+      [
+        { price: p.pdh, title: 'PDH', color: '#34d399' },
+        { price: p.pdl, title: 'PDL', color: '#fb7185' },
+      ].forEach((lvl) => {
+        lwPivotLines.push(lwCandleSeries.createPriceLine({
+          price: lvl.price,
+          color: lvl.color,
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: lvl.title,
+        }));
+      });
+    }
+  } catch (e) {}
+}
+
 async function loadLiveCandleChart() {
   const sym = (document.getElementById('chart-symbol-select') && document.getElementById('chart-symbol-select').value) || 'NIFTY 50';
   const tf = parseInt((document.getElementById('chart-tf-select') && document.getElementById('chart-tf-select').value) || '60', 10);
@@ -134,6 +190,7 @@ async function loadLiveCandleChart() {
         }));
       }
     });
+    await renderChartPivotLines(sym);
     lwChart.timeScale().fitContent();
   } catch (e) {}
 }

@@ -199,7 +199,7 @@ function syncSymbolDropdowns(watchlistItems) {
   const extraSyms = (watchlistItems || []).map((w) => w.symbol);
   const allSyms = [...CORE_INDEX_SYMBOLS, ...extraSyms.filter((s) => !CORE_INDEX_SYMBOLS.includes(s))];
 
-  ['paper-order-symbol', 'paper-strat-symbol', 'chart-symbol-select', 'backtest-upstox-symbol', 'alert-symbol-select'].forEach((id) => {
+  ['paper-order-symbol', 'paper-strat-symbol', 'chart-symbol-select', 'backtest-upstox-symbol', 'alert-symbol-select', 'brief-symbol-select'].forEach((id) => {
     const sel = document.getElementById(id);
     if (!sel) return;
     const prev = sel.value || 'NIFTY 50';

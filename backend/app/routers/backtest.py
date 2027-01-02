@@ -2,14 +2,23 @@ import logging
 from typing import List
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from app.services.backtest_service import backtest_engine
+from app.services.quant_lab_service import quant_lab_service
 from app.schemas.backtest import (
     BacktestRequest,
     BacktestResult,
     CompileStrategyRequest,
+    MonteCarloRequest,
+    MonteCarloResponse,
+    OptimizeSweepRequest,
+    OptimizeSweepResponse,
+    PortfolioCombineRequest,
+    PortfolioCombineResponse,
     SampleStrategy,
     SavedStrategyItem,
     SaveStrategyRequest,
     UpstoxBacktestRequest,
+    WalkForwardRequest,
+    WalkForwardResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -108,4 +117,30 @@ async def delete_personal_strategy(
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Saved strategy '{strategy_id}' not found.")
     return {"status": "deleted", "strategy_id": strategy_id}
+
+
+# ==================== Phase P12: Quant Validation Lab Endpoints ====================
+
+@router.post("/optimize", response_model=OptimizeSweepResponse)
+async def optimize_strategy_parameters(request: OptimizeSweepRequest):
+    """Runs a 2D Stop-Loss × Target parameter sweep and returns a Sharpe/PF/Return/WR heatmap."""
+    return quant_lab_service.run_parameter_sweep(request)
+
+
+@router.post("/walk-forward", response_model=WalkForwardResponse)
+async def run_walk_forward_validation(request: WalkForwardRequest):
+    """Splits history into rolling In-Sample / Out-of-Sample folds to detect strategy overfitting."""
+    return quant_lab_service.run_walk_forward(request)
+
+
+@router.post("/monte-carlo", response_model=MonteCarloResponse)
+async def run_monte_carlo_stress_test(request: MonteCarloRequest):
+    """Runs 1,000 bootstrap shuffles of trade PnLs to estimate 95th/99th Max DD and Risk of Ruin %."""
+    return quant_lab_service.run_monte_carlo(request)
+
+
+@router.post("/portfolio-combine", response_model=PortfolioCombineResponse)
+async def combine_multi_strategy_portfolio(request: PortfolioCombineRequest):
+    """Combines 2–6 strategies into a weighted portfolio with pairwise return correlation matrix."""
+    return quant_lab_service.combine_portfolio(request)
 

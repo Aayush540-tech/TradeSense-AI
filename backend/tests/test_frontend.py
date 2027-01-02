@@ -137,6 +137,15 @@ async def test_root_serves_html_dashboard():
         assert "oiTrendChart" in content
         assert "oi-buildup-body" in content
 
+        # Phase P12 Quant Validation Lab (Heatmap, Walk-Forward, Monte Carlo, Portfolio Combiner) UI checks
+        assert "bt-subtab-heatmap" in content
+        assert "bt-subtab-validate" in content
+        assert "bt-subtab-portfolio" in content
+        assert "heatmap-grid-body" in content
+        assert "mcFanChart" in content
+        assert "portfolioCombineChart" in content
+        assert "port-corr-table" in content
+
         # Verify all HTML element IDs are unique
         ids = re.findall(r'\bid="([^"]+)"', content)
         dups = [k for k, v in Counter(ids).items() if v > 1]
